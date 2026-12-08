@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import type { Db } from "@/lib/canon/db";
 import { ExtractionRefused, refreshExtractionSummary } from "./store";
 import { prepareFact } from "./validate";
@@ -28,6 +29,39 @@ export const verifyFact = async (db: Db, userId: string, factId: string) => {
   await db.extractedFact.update({ where: { id: factId }, data: { verifiedById: userId, verifiedAt: new Date() } });
   await event(db, { type: "verified", actorId: userId, extractionId: fact.extractionId, factId, payload: { key: fact.definition.key } });
   return refreshExtractionSummary(db, fact.extractionId);
+};
+
+// A person's check of several facts at once, e.g. every fact in one part of the review screen. Facts that
+// are already verified, overridden or entered by people are skipped; each check is logged on its own.
+export const verifyFacts = async (db: Db, userId: string, factIds: string[]) => {
+  const facts = await db.extractedFact.findMany({
+    where: { id: { in: Array.from(new Set(factIds)) } },
+    select: { id: true, extractionId: true, state: true, method: true, verifiedAt: true, extraction: { select: { status: true } }, definition: { select: { key: true } } },
+  });
+  if (facts.some((f) => f.extraction.status !== "current")) throw new ExtractionRefused("Only facts of the current extraction can be changed.");
+  const open = facts.filter((f) => f.state === "active" && f.method !== "human" && !f.verifiedAt);
+  if (!open.length) return { verified: [] as string[] };
+  await db.extractedFact.updateMany({ where: { id: { in: open.map((f) => f.id) } }, data: { verifiedById: userId, verifiedAt: new Date() } });
+  await db.documentExtractionEvent.createMany({
+    data: open.map((f) => ({ type: "verified", actorId: userId, extractionId: f.extractionId, factId: f.id, payload: { key: f.definition.key, bulk: true } })),
+  });
+  for (const extractionId of Array.from(new Set(open.map((f) => f.extractionId)))) await refreshExtractionSummary(db, extractionId);
+  return { verified: open.map((f) => f.id) };
+};
+
+// Undoes checks, e.g. right after approving a whole part by mistake. Facts nobody verified are skipped.
+export const unverifyFacts = async (db: Db, userId: string, factIds: string[]) => {
+  const facts = await db.extractedFact.findMany({
+    where: { id: { in: Array.from(new Set(factIds)) }, method: { not: "human" }, verifiedAt: { not: null } },
+    select: { id: true, extractionId: true, verifiedById: true, extraction: { select: { status: true } }, definition: { select: { key: true } } },
+  });
+  if (facts.some((f) => f.extraction.status !== "current")) throw new ExtractionRefused("Only facts of the current extraction can be changed.");
+  if (!facts.length) return;
+  await db.extractedFact.updateMany({ where: { id: { in: facts.map((f) => f.id) } }, data: { verifiedById: null, verifiedAt: null } });
+  await db.documentExtractionEvent.createMany({
+    data: facts.map((f) => ({ type: "unverified", actorId: userId, extractionId: f.extractionId, factId: f.id, payload: { key: f.definition.key, previouslyVerifiedBy: f.verifiedById, bulk: true } })),
+  });
+  for (const extractionId of Array.from(new Set(facts.map((f) => f.extractionId)))) await refreshExtractionSummary(db, extractionId);
 };
 
 export const unverifyFact = async (db: Db, userId: string, factId: string) => {
@@ -105,6 +139,7 @@ export const overrideFact = async (db: Db, userId: string, factId: string, input
         rowIndex: fact.rowIndex,
         pageIndex: fact.pageIndex,
         pageLabel: fact.pageLabel,
+        box: fact.box ?? Prisma.JsonNull,
         replacesFactId: fact.id,
         createdById: userId,
       },
@@ -155,6 +190,8 @@ export type DefinitionEdit = {
   description: string | null;
   safetyRelevant: boolean;
   displayOrder: number;
+  // the part of the review screen the key shows in; empty means "Other"
+  group?: string | null;
   // document types the key applies to, and whether each requires it
   fileTypes: { fileTypeId: string; required: boolean }[];
 };
@@ -165,7 +202,13 @@ export const updateFactDefinition = async (db: Db, userId: string, definitionId:
   if (!edit.label.trim()) throw new ExtractionRefused("A label is required.");
   await db.factDefinition.update({
     where: { id: definitionId },
-    data: { label: edit.label.trim(), description: edit.description?.trim() || null, safetyRelevant: edit.safetyRelevant, displayOrder: edit.displayOrder },
+    data: {
+      label: edit.label.trim(),
+      description: edit.description?.trim() || null,
+      safetyRelevant: edit.safetyRelevant,
+      displayOrder: edit.displayOrder,
+      ...(edit.group !== undefined && { group: edit.group?.trim() || null }),
+    },
   });
   await db.factDefinitionFileType.deleteMany({ where: { factDefinitionId: definitionId } });
   if (edit.fileTypes.length) {
@@ -177,8 +220,8 @@ export const updateFactDefinition = async (db: Db, userId: string, definitionId:
     factDefinitionId: definitionId,
     payload: {
       key: before.key,
-      before: { label: before.label, safetyRelevant: before.safetyRelevant, fileTypes: before.fileTypes.map((t) => ({ fileTypeId: t.fileTypeId, required: t.required })) },
-      after: { label: edit.label, safetyRelevant: edit.safetyRelevant, fileTypes: edit.fileTypes },
+      before: { label: before.label, group: before.group, safetyRelevant: before.safetyRelevant, fileTypes: before.fileTypes.map((t) => ({ fileTypeId: t.fileTypeId, required: t.required })) },
+      after: { label: edit.label, group: edit.group, safetyRelevant: edit.safetyRelevant, fileTypes: edit.fileTypes },
     },
   });
 };

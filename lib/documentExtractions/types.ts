@@ -87,6 +87,10 @@ export type FactDefinitionShape = {
   status: DefinitionStatus;
 };
 
+// Where a quote sits on its page, as fractions of the page's width and height measured from its top left
+// corner (0 to 1), so it fits the page at any zoom.
+export type PageBox = { x0: number; y0: number; x1: number; y1: number };
+
 // A fact as an agent sends it.
 export type FactInput = {
   key: string;
@@ -96,7 +100,7 @@ export type FactInput = {
   printed?: string;
   unit?: string;
   rowIndex?: number;
-  page?: { index?: number; label?: string };
+  page?: { index?: number; label?: string; box?: PageBox };
   quote: string;
   method: FactMethod;
   confidence: FactConfidence;
@@ -119,6 +123,7 @@ export type PreparedFact = {
   rowIndex: number | null;
   pageIndex: number | null;
   pageLabel: string | null;
+  box: PageBox | null;
   quote: string;
   method: FactMethod;
   confidence: FactConfidence;

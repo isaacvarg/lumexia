@@ -396,6 +396,11 @@ How it behaves:
   (`vision`) where text is missing, and OCR last. Facts read by vision or OCR on
   safety-relevant keys (flash point, hazards, allergens, IFRA limits…) wait for
   a person's check.
+- **Show where each fact is.** Each fact can carry `page.box`, the rectangle
+  around its quote as fractions of the page (`x0, y0` top left to `x1, y1`
+  bottom right). The review screen highlights it on the page so the reviewer
+  sees exactly what to compare. Send it for vision and OCR facts above all:
+  scanned pages have no text layer for the screen to search.
 - **One fact per table row.** Four exposure limits are four facts, in the
   sheet's order. A section that's present but empty is recorded as such, so it
   isn't confused with one nobody read.

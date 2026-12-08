@@ -73,6 +73,23 @@ describe("prepareFact", () => {
     assert.equal(fact.pageLabel, "4 of 9");
   });
 
+  it("keeps where the quote sits on its page", () => {
+    const box = { x0: 0.1, y0: 0.42, x1: 0.6, y1: 0.45 };
+    const { fact } = prepared(definition({}), input({ page: { index: 3, box } }));
+    assert.deepEqual(fact.box, box);
+    assert.equal(prepared(definition({}), input({})).fact.box, null);
+  });
+
+  it("refuses a page box off the page, inside out, or without a page", () => {
+    const errors = (box: { x0: number; y0: number; x1: number; y1: number }, onPage = true) => {
+      const check = prepareFact(definition({}), input({ page: onPage ? { index: 3, box } : { box } }));
+      return "errors" in check ? check.errors.join("; ") : "";
+    };
+    assert.match(errors({ x0: 0.1, y0: 0.2, x1: 1.2, y1: 0.3 }), /fractions of the page/);
+    assert.match(errors({ x0: 0.6, y0: 0.2, x1: 0.1, y1: 0.3 }), /x0 < x1/);
+    assert.match(errors({ x0: 0.1, y0: 0.2, x1: 0.6, y1: 0.3 }, false), /needs page.index/);
+  });
+
   it("keeps a range as a range with both bounds", () => {
     const { fact } = prepared(definition({}), input({ value: { min: 60, max: 65, qualifier: "open cup" } }));
     assert.deepEqual(fact.value, { min: 60, max: 65, qualifier: "open cup" });

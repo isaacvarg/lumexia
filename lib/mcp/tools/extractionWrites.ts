@@ -43,6 +43,15 @@ const factArg = z.object({
     .object({
       index: z.number().int().min(0).optional().describe("0-based PDF page, checked against the PDF"),
       label: z.string().max(50).optional().describe("The sheet's own printed page number, e.g. '3 of 9'"),
+      box: z
+        .object({ x0: z.number().min(0).max(1), y0: z.number().min(0).max(1), x1: z.number().min(0).max(1), y1: z.number().min(0).max(1) })
+        .optional()
+        .describe(
+          "Where the quote sits on the page, so a reviewer sees it highlighted: fractions of the page width (x) and height (y) " +
+            "from its top left corner, x0,y0 top left to x1,y1 bottom right. From `pdftotext -bbox-layout` word boxes divided " +
+            "by the page size, or from the OCR or vision read for scanned pages. Send it for every fact you can place, above " +
+            "all vision and OCR facts.",
+        ),
     })
     .optional(),
   quote: z.string().min(1).max(4000).describe("The exact text the fact comes from"),
@@ -152,7 +161,8 @@ export const registerExtractionWriteTools: ToolRegistrar = (server, ctx) => {
       description:
         "Store what a document says as facts. Read the text layer first (`pdftotext -layout`); read page images (vision) " +
         "only where text is missing or too sparse, and OCR last. One fact per table row (rowIndex keeps order). Every fact " +
-        "needs the exact quote and its page (the 0-based PDF index, checked against the PDF, plus the printed page label). " +
+        "needs the exact quote and its page (the 0-based PDF index, checked against the PDF, plus the printed page label) and, " +
+        "where you can place it, page.box around the quote so the reviewer sees where to look. " +
         "Component facts name a chemical with its CAS, never a trade name. A claim the document doesn't make is not_stated, " +
         "never negated. Record contradictions in notes (SDS section 2 wins for classification; sections 1 and 3 win for " +
         "CAS) instead of resolving them. sha256 must be the document's file. If the content already has a current " +

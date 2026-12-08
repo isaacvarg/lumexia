@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
 import type { Db } from "@/lib/canon/db";
 import { requiredKeysFor, resolveKeys } from "./catalog";
 import { prepareFact } from "./validate";
@@ -61,6 +62,7 @@ const factData = (fact: PreparedFact) => ({
   rowIndex: fact.rowIndex,
   pageIndex: fact.pageIndex,
   pageLabel: fact.pageLabel,
+  box: fact.box ?? Prisma.JsonNull,
   quote: fact.quote,
   method: fact.method,
   confidence: fact.confidence,
@@ -208,6 +210,7 @@ export const storeExtraction = async (db: Db, actor: ExtractionActor, input: Sto
             extractionId: extraction.id,
             replacesFactId: newTarget?.id ?? null,
             value: copy.value as object,
+            box: copy.box ?? Prisma.JsonNull,
             createdAt: undefined,
             updatedAt: undefined,
           },

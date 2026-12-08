@@ -19,7 +19,13 @@ let seeding: Promise<void> | null = null;
 // people edited them. Runs once per process, before anything reads the catalog.
 export const ensureSeedCatalog = () => {
   seeding ??= (async () => {
-    const existing = new Set((await prisma.factDefinition.findMany({ select: { key: true } })).map((d) => d.key));
+    const present = await prisma.factDefinition.findMany({ select: { key: true, group: true } });
+    const existing = new Set(present.map((d) => d.key));
+    // seed keys stored before keys had groups get theirs; a group someone chose is kept
+    const ungrouped = new Set(present.filter((d) => !d.group).map((d) => d.key));
+    for (const d of seedCatalog.filter((d) => d.group && ungrouped.has(d.key))) {
+      await prisma.factDefinition.updateMany({ where: { key: d.key, group: null }, data: { group: d.group } });
+    }
     const missing = seedCatalog.map((d, i) => ({ ...d, displayOrder: (i + 1) * 10 })).filter((d) => !existing.has(d.key));
     if (!missing.length) return;
 
@@ -37,6 +43,7 @@ export const ensureSeedCatalog = () => {
           unitFamily: d.unitFamily,
           safetyRelevant: d.safetyRelevant ?? true,
           displayOrder: d.displayOrder,
+          group: d.group,
           status: "approved",
           source: "seed",
         })),
@@ -133,6 +140,7 @@ export const listFactDefinitions = async (
       ...definitionSelect,
       description: true,
       displayOrder: true,
+      group: true,
       source: true,
       mergedInto: { select: { key: true } },
       fileTypes: { select: { required: true, fileType: { select: { id: true, name: true, abbreviaton: true } } } },

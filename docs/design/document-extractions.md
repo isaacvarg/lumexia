@@ -54,6 +54,7 @@ The Canon Agent reads supplier documents (SDS, COA, TDS, IFRA, spec sheets) and 
 | unitFamily | `temperature \| density \| concentration \| dose \| …` or null |
 | safetyRelevant | defaults to true for agent-proposed keys |
 | displayOrder | |
+| group | the part of the extraction review screen the key shows in (Identity, Hazard classification…); null shows as Other |
 | status | `proposed \| approved \| deprecated` |
 | mergedIntoId | set when a human merges this key into another |
 | source | `seed \| agent \| human` |
@@ -75,6 +76,7 @@ Seed: a config file of approved keys (the starter list plus Isaac's fuller list)
 | normalizedValue, normalizedUnit | Decimal in the family's canonical unit (°C, g/mL, %, mg/kg); null for unknown units, which are then left out of numeric search; ranges store lower/upper in `value` and the lower bound here |
 | rowIndex | order within a `row` key |
 | pageIndex, pageLabel | the 0-based PDF page (for deep links) and the sheet's printed page label |
+| box | where the quote sits on the page, `{x0, y0, x1, y1}` as fractions of the page from its top left; the review screen highlights it. Optional |
 | quote | exact text |
 | method | `text_layer \| vision \| ocr \| human` |
 | confidence | `high \| medium \| low` |
@@ -126,7 +128,7 @@ Read (`read` scope):
 Write (`extract:write`; all take `idempotencyKey` and `dryRun`):
 - `create_fact_definition { key, label, description, kind, valueSchema, unitFamily?, documentTypeIds[], confirmNew?, reason? }`
 - `store_document_extraction { documentId, sha256, extractor: {name, version, model}, pageCount, language?, fullText?, facts[], notes?, supersedeExisting? }`
-  - fact input: `{ key, scope, component?: {name, cas}, value, printed?, unit?, rowIndex?, page: {index, label?}, quote, method: text_layer|vision|ocr, confidence, needsHumanCheck? }`
+  - fact input: `{ key, scope, component?: {name, cas}, value, printed?, unit?, rowIndex?, page: {index, label?, box?: {x0, y0, x1, y1}}, quote, method: text_layer|vision|ocr, confidence, needsHumanCheck? }`
   - Refuses: sha256 ≠ the document's content (hashing it from S3 first if needed); unknown or deprecated keys (merged keys are redirected); facts that don't match the key's shape; an existing `current` extraction without `supersedeExisting`.
   - Returns: the extraction, `conflicts[]`, completeness.
 - `update_extraction_facts { extractionId, upsert[] (with factId to edit), remove[] (factIds), reason }`. Only on `current` extractions.
@@ -138,7 +140,8 @@ Existing write tool (`write` scope): `attach_item_document` gains `surrogateFor 
 
 - **Files tab → document preview drawer → Extraction panel:** status, method badges, completeness warnings, a facts table grouped by key (rows shown as tables) with page links and quotes, verify / unverify / override / revert per fact, a conflicts list, a full-text viewer, and history.
 - **Files tab:** an extraction status badge per document; "Use another item's document…" to create a surrogate; amber surrogate state on the checklist.
-- **/quality/documents:** a surrogate filter; an extraction review queue (unverified `needsHumanCheck` facts); a fact search page (key, value filter, claim, CAS, review state).
+- **/quality/documents:** a surrogate filter; an extraction review queue (unverified `needsHumanCheck` facts) as one card per document file; a fact search page (key, value filter, claim, CAS, review state).
+- **/quality/documents/extractions/[extractionId]:** the review screen. Facts are split into parts by their key's `group`, showing the facts that need a check (or all facts). Each part has "Approve all", which can be undone. The document can sit beside the facts (toggle and resizable divider). Picking a fact highlights where it comes from: the fact's `box` if the agent sent one, otherwise its quote found in the PDF's text layer, otherwise the whole page is outlined and the quote is shown above it. Keyboard: j/k move, v verify, e correct, a approve the part, [ ] change part, p toggle the document, n next document.
 - **Settings → Inventory → Documents → Fact catalog:** list and edit keys; approve, merge, deprecate; set required per document type and the safety flag. Same permission as the existing Documents requirements editor.
 
 ## PRs (all on `feat/document-extractions`; Isaac decides when to open the PR)
