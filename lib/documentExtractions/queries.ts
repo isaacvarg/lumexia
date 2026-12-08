@@ -5,7 +5,7 @@ import { hashFiles } from "./content";
 import { toCanonical } from "./units";
 import { runCrossChecks, type CheckFact, type CrossCheckKind, type ItemRef } from "./crossChecks";
 import { aliasTypes } from "@/configs/staticRecords/aliasTypes";
-import type { DocumentExtractionStatus } from "./types";
+import type { DocumentExtractionStatus, FactKind, PageBox, ValueSchema } from "./types";
 
 // Reading extractions. fullText is only loaded when asked for by name; lists and searches never carry it.
 
@@ -23,6 +23,7 @@ const factSelect = {
   rowIndex: true,
   pageIndex: true,
   pageLabel: true,
+  box: true,
   quote: true,
   method: true,
   confidence: true,
@@ -31,7 +32,7 @@ const factSelect = {
   replacesFactId: true,
   verifiedAt: true,
   verifiedBy: { select: { id: true, name: true } },
-  definition: { select: { key: true, label: true, kind: true, displayOrder: true, safetyRelevant: true, status: true } },
+  definition: { select: { key: true, label: true, kind: true, displayOrder: true, group: true, safetyRelevant: true, status: true } },
 } as const;
 
 type FactRow = Prisma.ExtractedFactGetPayload<{ select: typeof factSelect }>;
@@ -43,6 +44,7 @@ export const describeFact = (f: FactRow) => ({
   key: f.definition.key,
   label: f.definition.label,
   kind: f.definition.kind,
+  group: f.definition.group ?? "Other",
   ...(f.definition.status !== "approved" && { keyStatus: f.definition.status }),
   scope: f.scope,
   ...(f.scope === "component" && { component: { name: f.componentName, cas: f.componentCas } }),
@@ -53,7 +55,7 @@ export const describeFact = (f: FactRow) => ({
     normalized: { min: f.normalizedValue, max: f.normalizedMax, unit: f.normalizedUnit },
   }),
   ...(f.rowIndex !== null && { rowIndex: f.rowIndex }),
-  page: { index: f.pageIndex, label: f.pageLabel },
+  page: { index: f.pageIndex, label: f.pageLabel, ...(f.box && { box: f.box as PageBox }) },
   quote: f.quote,
   method: f.method,
   confidence: f.confidence,
@@ -294,7 +296,7 @@ export const getExtractionReviewQueue = async (db: Db) => {
     conflicts: true,
     createdAt: true,
     _count: { select: { facts: { where: toCheckWhere } } },
-    facts: { where: toCheckWhere, select: { definition: { select: { label: true } } } },
+    facts: { where: { needsHumanCheck: true, state: "active" }, select: { verifiedAt: true, definition: { select: { label: true, group: true } } } },
   } as const;
   const [toCheck, withConflicts, failed] = await Promise.all([
     db.documentExtraction.findMany({ where: { status: "current", facts: { some: toCheckWhere } }, select, orderBy: { createdAt: "asc" } }),
@@ -327,7 +329,10 @@ export const getExtractionReviewQueue = async (db: Db) => {
     failureReason: e.failureReason,
     conflicts: Array.isArray(e.conflicts) ? e.conflicts.length : 0,
     toCheck: e._count.facts,
-    keysToCheck: Array.from(new Set(e.facts.map((f) => f.definition.label))),
+    // every fact that asked for a check, so a card can show how far along it is
+    flagged: e.facts.length,
+    keysToCheck: Array.from(new Set(e.facts.filter((f) => !f.verifiedAt).map((f) => f.definition.label))),
+    partsToCheck: Array.from(new Set(e.facts.filter((f) => !f.verifiedAt).map((f) => f.definition.group ?? "Other"))),
     createdAt: e.createdAt,
     documents: (docsBySha.get(e.sha256) ?? []).map((d) => ({
       id: d.id,
@@ -348,6 +353,49 @@ export const getExtractionReviewQueue = async (db: Db) => {
 };
 
 export type ExtractionReviewQueue = Awaited<ReturnType<typeof getExtractionReviewQueue>>;
+
+// One extraction as the review screen shows it: its facts, the documents filed with its file (with the file
+// itself, to show next to the facts), and the shapes of its keys for corrections. An extraction that a
+// re-read replaced comes back as the id of the one that replaced it.
+export const getExtractionReview = async (db: Db, extractionId: string) => {
+  const row = await db.documentExtraction.findUnique({ where: { id: extractionId }, select: { sha256: true, status: true } });
+  if (!row) return { found: false as const };
+  if (row.status === "superseded") {
+    const current = await db.documentExtraction.findFirst({ where: { sha256: row.sha256, status: { in: ["current", "failed"] } }, select: { id: true } });
+    return current ? { found: false as const, replacedBy: current.id } : { found: false as const };
+  }
+  const view = await getExtraction(db, row.sha256, { includeHistory: true });
+  if (!view.exists) return { found: false as const };
+  const keys = Array.from(new Set(view.extraction.facts.map((f) => f.key)));
+  const [definitions, files] = await Promise.all([
+    db.factDefinition.findMany({ where: { key: { in: keys } }, select: { key: true, kind: true, valueSchema: true, unitFamily: true } }),
+    db.itemFile.findMany({
+      where: { file: { sha256: row.sha256 }, supersededAt: null },
+      select: {
+        id: true,
+        fileType: { select: { name: true, abbreviaton: true } },
+        item: { select: { id: true, name: true, referenceCode: true } },
+        supplier: { select: { name: true } },
+        file: { select: { name: true, mimeType: true, bucketName: true, objectName: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+  return {
+    found: true as const,
+    ...view,
+    definitions: Object.fromEntries(definitions.map((d) => [d.key, { kind: d.kind as FactKind, valueSchema: d.valueSchema as ValueSchema, unitFamily: d.unitFamily }])),
+    files: files.map((f) => ({
+      documentId: f.id,
+      item: f.item,
+      type: f.fileType.abbreviaton ?? f.fileType.name,
+      supplier: f.supplier?.name ?? null,
+      name: f.file.name,
+      mimeType: f.file.mimeType,
+      stored: { bucketName: f.file.bucketName, objectName: f.file.objectName },
+    })),
+  };
+};
 
 // Current documents whose file nobody has extracted yet, among document types the fact catalog covers
 // (product images and the like never need reading). Files without a stored hash count too; the agent

@@ -30,8 +30,9 @@ const shapeSummary = (d: FactCatalogEntry) => {
   return "present · empty"
 }
 
-const EditForm = ({ entry, fileTypes, onDone }: { entry: FactCatalogEntry; fileTypes: FileTypeOption[]; onDone: (saved: boolean) => void }) => {
+const EditForm = ({ entry, fileTypes, groups, onDone }: { entry: FactCatalogEntry; fileTypes: FileTypeOption[]; groups: string[]; onDone: (saved: boolean) => void }) => {
   const [label, setLabel] = useState(entry.label)
+  const [group, setGroup] = useState(entry.group ?? "")
   const [description, setDescription] = useState(entry.description ?? "")
   const [safetyRelevant, setSafetyRelevant] = useState(entry.safetyRelevant)
   const [displayOrder, setDisplayOrder] = useState(entry.displayOrder)
@@ -55,6 +56,7 @@ const EditForm = ({ entry, fileTypes, onDone }: { entry: FactCatalogEntry; fileT
       description,
       safetyRelevant,
       displayOrder,
+      group,
       fileTypes: Array.from(types.entries()).map(([fileTypeId, required]) => ({ fileTypeId, required })),
     })
     setSaving(false)
@@ -74,6 +76,12 @@ const EditForm = ({ entry, fileTypes, onDone }: { entry: FactCatalogEntry; fileT
           <input type="number" className="input input-sm w-full" value={displayOrder} onChange={(e) => setDisplayOrder(Number(e.target.value))} />
         </label>
       </div>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">Review group</span>
+        <input className="input input-sm w-full" list={`groups-${entry.id}`} value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Other" />
+        <datalist id={`groups-${entry.id}`}>{groups.map((g) => <option key={g} value={g} />)}</datalist>
+        <span className="text-xs text-base-content/60">The part of the extraction review screen this key shows in</span>
+      </label>
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium">What it means and how to read it</span>
         <textarea className="textarea textarea-sm w-full" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -179,6 +187,7 @@ const EntryRow = ({ entry, catalog, fileTypes }: { entry: FactCatalogEntry; cata
             <span className="font-semibold">{entry.label}</span>
             <code className="text-xs text-base-content/60">{entry.key}</code>
             <span className="badge badge-ghost badge-xs">{kindLabel[entry.kind] ?? entry.kind}</span>
+            <span className="badge badge-outline badge-xs" title="Review group">{entry.group ?? "Other"}</span>
             {entry.safetyRelevant && <TbShieldExclamation className="size-4 text-warning" title="Safety-relevant" />}
             {entry.status === "proposed" && <span className="badge badge-warning badge-soft badge-xs">proposed by agent</span>}
             {entry.mergedInto && <span className="badge badge-ghost badge-xs">merged into {entry.mergedInto.key}</span>}
@@ -212,7 +221,7 @@ const EntryRow = ({ entry, catalog, fileTypes }: { entry: FactCatalogEntry; cata
           </div>
         )}
       </div>
-      {mode === "edit" && <EditForm entry={entry} fileTypes={fileTypes} onDone={done} />}
+      {mode === "edit" && <EditForm entry={entry} fileTypes={fileTypes} groups={Array.from(new Set(catalog.map((d) => d.group).filter((g): g is string => !!g)))} onDone={done} />}
       {mode === "merge" && <MergeForm entry={entry} catalog={catalog} onDone={done} />}
     </li>
   )

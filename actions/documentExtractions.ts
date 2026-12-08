@@ -5,7 +5,8 @@ import prisma from "@/lib/prisma";
 import { getUserId } from "@/actions/users/getUserId";
 import { ensureSeedCatalog, listFactDefinitions } from "@/lib/documentExtractions/catalog";
 import { documentContent } from "@/lib/documentExtractions/content";
-import { getExtraction, getItemFacts } from "@/lib/documentExtractions/queries";
+import { getExtraction, getExtractionReview, getItemFacts } from "@/lib/documentExtractions/queries";
+import { getFileUrl } from "@/actions/files/getUrl";
 import { ExtractionRefused } from "@/lib/documentExtractions/store";
 import type { FactKind, ValueSchema } from "@/lib/documentExtractions/types";
 import {
@@ -17,8 +18,10 @@ import {
   revertOverride,
   setFactDefinitionStatus,
   unverifyFact,
+  unverifyFacts,
   updateFactDefinition,
   verifyFact,
+  verifyFacts,
 } from "@/lib/documentExtractions/human";
 
 // The people's side of document extractions: reading them in the Files tab and review queue, verifying and
@@ -79,6 +82,20 @@ export const getExtractionFullText = async (extractionId: string) => {
   return text?.fullText ?? null;
 };
 
+// The review screen's view of one extraction, with a link to its file. Its stored location stays on the server.
+export const getExtractionReviewView = async (extractionId: string) => {
+  await getUserId();
+  await ensureSeedCatalog();
+  const review = await getExtractionReview(prisma, extractionId);
+  if (!review.found) return review;
+  const files = await Promise.all(review.files.map(async ({ stored, ...f }) => ({ ...f, url: await getFileUrl(stored.bucketName, stored.objectName) })));
+  return { ...review, files };
+};
+
+export type ExtractionReviewView = Extract<Awaited<ReturnType<typeof getExtractionReviewView>>, { found: true }>;
+
+export const verifyExtractedFacts = async (factIds: string[]) => change((tx, userId) => verifyFacts(tx, userId, factIds));
+export const unverifyExtractedFacts = async (factIds: string[]) => change((tx, userId) => unverifyFacts(tx, userId, factIds));
 export const verifyExtractedFact = async (factId: string) => change((tx, userId) => verifyFact(tx, userId, factId));
 export const unverifyExtractedFact = async (factId: string) => change((tx, userId) => unverifyFact(tx, userId, factId));
 export const overrideExtractedFact = async (factId: string, input: OverrideInput) => change((tx, userId) => overrideFact(tx, userId, factId, input));

@@ -183,6 +183,13 @@ export const prepareFact = (definition: FactDefinitionShape, input: FactInput): 
 
   if (input.rowIndex !== undefined && (!Number.isInteger(input.rowIndex) || input.rowIndex < 0)) errors.push(`${where}: rowIndex must be a whole number from 0`);
   if (input.page?.index !== undefined && (!Number.isInteger(input.page.index) || input.page.index < 0)) errors.push(`${where}: page.index is the 0-based PDF page`);
+  const box = input.page?.box;
+  if (box) {
+    const sides = [box.x0, box.y0, box.x1, box.y1];
+    if (input.page?.index === undefined) errors.push(`${where}: page.box needs page.index`);
+    if (!sides.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1)) errors.push(`${where}: page.box sides are fractions of the page from 0 to 1`);
+    else if (box.x0 >= box.x1 || box.y0 >= box.y1) errors.push(`${where}: page.box needs x0 < x1 and y0 < y1 (top left to bottom right)`);
+  }
 
   if (errors.length) return { errors };
 
@@ -218,6 +225,7 @@ export const prepareFact = (definition: FactDefinitionShape, input: FactInput): 
       rowIndex: input.rowIndex ?? null,
       pageIndex: input.page?.index ?? null,
       pageLabel: input.page?.label?.trim() || null,
+      box: box ? { x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 } : null,
       quote: input.quote.trim(),
       method: input.method,
       confidence: input.confidence,

@@ -4236,6 +4236,8 @@ model FactDefinition {
   unitFamily     String?  @map("unit_family")
   safetyRelevant Boolean  @default(true) @map("safety_relevant")
   displayOrder   Int      @default(1000) @map("display_order")
+  // the part of the review screen the key shows in, e.g. "Identity" or "Classification"
+  group          String?
   status         String   @default("proposed")
   source         String   @default("agent")
   mergedIntoId   String?  @map("merged_into_id")
@@ -4289,6 +4291,8 @@ model ExtractedFact {
   rowIndex        Int?      @map("row_index")
   pageIndex       Int?      @map("page_index")
   pageLabel       String?   @map("page_label")
+  // where on the page the quote sits, as fractions of the page from its top left: { x0, y0, x1, y1 }
+  box             Json?
   quote           String
   method          String
   confidence      String
