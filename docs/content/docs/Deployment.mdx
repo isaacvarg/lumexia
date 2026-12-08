@@ -137,6 +137,102 @@ docker compose up -d
 The docs container has no database and nothing to seed — it's a static,
 stateless Next.js app, so a pull-and-restart is the entire update.
 
+## Legacy instances
+
+Instances seeded **before** static-record IDs became deterministic have random
+UUIDs in their reference tables, and their data points at those rows. The standard
+image's IDs don't match them, so these instances run a **legacy image** instead:
+its `configs/staticRecords/*` are generated from a copy of that instance's own
+database, so the IDs match it exactly. See [Static Records](/docs/StaticRecords).
+
+### Updating a legacy instance
+
+1. Restore a recent dump of the live database into a **scratch database**.
+2. In `.env`, point `DATABASE_URL` at that restore, and set `DOCKER_REGISTRY` and
+   `DOCKER_IMAGE_NAME`.
+3. Install dependencies and run the legacy update:
+
+   ```bash
+   npm install
+   npm run docker:update:legacy
+   ```
+
+   `scripts/update/update-legacy.sh` then:
+   1. applies pending migrations to the restore (`prisma migrate deploy`), so
+      static-record rows that migrations add are included;
+   2. generates the static records from the restore
+      (`npm run generate-static-records`);
+   3. builds `Dockerfile.legacy`, whose `npm run build` fails if the code needs a
+      static record the database lacks;
+   4. pushes `$DOCKER_REGISTRY/$DOCKER_IMAGE_NAME:latest`.
+4. On the server, `docker compose pull && docker compose up -d`. The live
+   database gets the same migrations on boot (see [What happens on boot](#what-happens-on-boot)).
+
+<Callout type="warn">
+  **Never point `DATABASE_URL` at production for this.** The script writes
+  migrations to the database it's given, and static records must come from a
+  restore. It also prints `DATABASE_URL`, password included, so don't paste its
+  output anywhere public.
+</Callout>
+
+### On NixOS
+
+Prisma has no prebuilt engines for NixOS, so the first Prisma step fails:
+
+```
+Warning Precompiled engine files are not available for nixos, please provide the paths via environment variables
+Error: Failed to fetch sha256 checksum at https://binaries.prisma.sh/.../linux-nixos/libquery_engine.so.node.gz.sha256 - 404 Not Found
+```
+
+Setting `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING` doesn't help, because the engine
+files themselves don't exist for NixOS. Prisma's Debian engines don't load on
+NixOS either. Use the engines nixpkgs builds instead, at **the same version as
+`prisma` in `package.json`**:
+
+| `prisma` in package.json | nixpkgs release with matching `prisma-engines` |
+| --- | --- |
+| 5.22.0 | `nixos-24.11` |
+| 6.7.0 | `nixos-25.05` |
+
+Check a release with
+`nix eval --raw github:NixOS/nixpkgs/<release>#prisma-engines.version`.
+
+**One-time setup** in the repo root. The engines are kept behind a Nix out-link,
+which garbage collection leaves alone, and [mise](https://mise.jdx.dev) sets the
+variables Prisma reads whenever you're in this folder:
+
+```bash
+nix build --out-link .prisma-engines github:NixOS/nixpkgs/nixos-24.11#prisma-engines
+```
+
+Then create `mise.local.toml` (ignored by git) next to `mise.toml`:
+
+```toml
+[env]
+PRISMA_SCHEMA_ENGINE_BINARY = "{{config_root}}/.prisma-engines/bin/schema-engine"
+PRISMA_QUERY_ENGINE_BINARY = "{{config_root}}/.prisma-engines/bin/query-engine"
+PRISMA_QUERY_ENGINE_LIBRARY = "{{config_root}}/.prisma-engines/lib/libquery_engine.node"
+PRISMA_FMT_BINARY = "{{config_root}}/.prisma-engines/bin/prisma-fmt"
+```
+
+and trust it:
+
+```bash
+mise trust mise.local.toml
+```
+
+After that, `npm run docker:update:legacy` works unchanged in a shell where mise
+is active (`mise activate` in your shell config). Without it, run
+`mise exec -- npm run docker:update:legacy`. `npx prisma --version` should show
+both engines "resolved by PRISMA_…" with a hash of zeros. That's normal for
+engines Nix builds from source.
+
+<Callout>
+  **After upgrading Prisma**, rebuild the out-link from a nixpkgs release whose
+  `prisma-engines` matches the new version. Mismatched engines can fail in
+  confusing ways.
+</Callout>
+
 ## What happens on boot
 
 The container entrypoint (`scripts/docker/entrypoint.sh`) runs every start and is

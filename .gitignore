@@ -44,3 +44,7 @@ next-env.d.ts
 configs/staticRecords/*
 !configs/staticRecords/.gitkeep
 .claude/launch.json
+
+# machine-local tool settings and NixOS Prisma engines (see docs/content/docs/Deployment.mdx)
+mise.local.toml
+/.prisma-engines
