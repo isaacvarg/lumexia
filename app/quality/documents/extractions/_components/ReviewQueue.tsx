@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { TbAlertTriangle, TbArrowRight, TbArrowsDiff, TbGitCompare, TbRefresh, TbZoomQuestion } from "react-icons/tb"
+import { TbAlertTriangle, TbArrowRight, TbFlag, TbArrowsDiff, TbGitCompare, TbRefresh, TbZoomQuestion } from "react-icons/tb"
 import type { ExtractionReviewQueue } from "@/lib/documentExtractions/queries"
 import type { Finding } from "@/lib/documentExtractions/crossChecks"
 import { clearDocumentExtractionFailure } from "@/actions/documentExtractions"
@@ -63,7 +63,7 @@ const DocumentCard = ({ row, view, onChanged }: { row: Row; view: View; onChange
   const [retrying, setRetrying] = useState(false)
   const first = row.documents[0]
   const items = unique(row.documents.map((d) => d.item.name))
-  const done = row.flagged - row.toCheck
+  const done = row.total - row.toCheck
   const reviewable = view !== "failed"
 
   const body = (
@@ -81,9 +81,15 @@ const DocumentCard = ({ row, view, onChanged }: { row: Row; view: View; onChange
         <div className="flex flex-col gap-1">
           <div className="flex justify-between text-xs">
             <span className="font-medium text-warning">{row.toCheck} to check</span>
-            <span className="text-base-content/50">{done} of {row.flagged} done</span>
+            <span className="text-base-content/50">{done} of {row.total} done</span>
           </div>
-          <progress className="progress progress-success h-1.5 w-full" value={done} max={row.flagged || 1} />
+          <progress className="progress progress-success h-1.5 w-full" value={done} max={row.total || 1} />
+          {(row.flagged > 0 || row.lowConfidence > 0) && (
+            <div className="flex flex-wrap gap-1">
+              {row.flagged > 0 && <span className="badge badge-warning badge-sm gap-1" title="The agent asked a person to check these"><TbFlag className="size-3" />{row.flagged} flagged</span>}
+              {row.lowConfidence > 0 && <span className="badge badge-warning badge-soft badge-sm gap-1" title="The agent read these with medium or low confidence"><TbAlertTriangle className="size-3" />{row.lowConfidence} less certain</span>}
+            </div>
+          )}
           <p className="line-clamp-2 text-xs text-base-content/60">{row.partsToCheck.join(" · ")}</p>
         </div>
       )}
@@ -127,7 +133,7 @@ const DocumentCard = ({ row, view, onChanged }: { row: Row; view: View; onChange
   )
 }
 
-type Sort = "oldest" | "newest" | "fewest"
+type Sort = "oldest" | "newest" | "fewest" | "attention"
 
 const ReviewQueue = ({ queue, crossChecks }: { queue: ExtractionReviewQueue; crossChecks: Finding[] }) => {
   const router = useRouter()
@@ -146,15 +152,25 @@ const ReviewQueue = ({ queue, crossChecks }: { queue: ExtractionReviewQueue; cro
       (r) => (!supplier || r.documents.some((d) => d.supplier === supplier)) && (!type || r.documents.some((d) => d.type === type)),
     )
     const time = (r: Row) => new Date(r.createdAt).getTime()
-    return [...shown].sort((a, b) => (sort === "oldest" ? time(a) - time(b) : sort === "newest" ? time(b) - time(a) : a.toCheck - b.toCheck || time(a) - time(b)))
+    const attention = (r: Row) => r.flagged + r.lowConfidence
+    return [...shown].sort((a, b) =>
+      sort === "oldest"
+        ? time(a) - time(b)
+        : sort === "newest"
+          ? time(b) - time(a)
+          : sort === "attention"
+            ? attention(b) - attention(a) || time(a) - time(b)
+            : a.toCheck - b.toCheck || time(a) - time(b),
+    )
   }, [all, supplier, type, sort])
 
   return (
     <div className="flex flex-col gap-4">
       <p className="max-w-3xl text-base-content/70">
-        The extraction agent reads supplier documents into facts. Facts it read from page images or OCR on
-        safety-relevant keys wait here for a person to compare with the document. Pick a document to check its
-        facts next to the file. Verifying or correcting a fact applies to every document filed with the same file.
+        The extraction agent reads supplier documents into facts. Every fact waits here until a person compares it
+        with the document; the ones the agent flagged or read with less than high confidence are called out. Pick a
+        document to check its facts next to the file. Verifying or correcting a fact applies to every document filed
+        with the same file.
       </p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="tabs tabs-box w-fit">
@@ -183,6 +199,7 @@ const ReviewQueue = ({ queue, crossChecks }: { queue: ExtractionReviewQueue; cro
               <option value="oldest">Oldest first</option>
               <option value="newest">Newest first</option>
               {view === "toCheck" && <option value="fewest">Fewest left first</option>}
+              {view === "toCheck" && <option value="attention">Flagged / less certain first</option>}
             </select>
           </div>
         )}

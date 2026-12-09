@@ -277,13 +277,15 @@ export const searchFacts = async (db: Db, search: FactSearch) => {
   return { facts: page, nextCursor: rows.length > search.limit ? page[page.length - 1]?.id ?? null : null };
 };
 
-const toCheckWhere = { needsHumanCheck: true, verifiedAt: null, state: "active" } as const;
+// A fact waits for a person while nobody has verified it: every fact the agent read counts, flagged or not.
+// People's own corrections are verified when they're made.
+const toCheckWhere = { state: "active", method: { not: "human" }, verifiedAt: null } as const;
 
 export const countExtractionsToReview = (db: Db) =>
   db.documentExtraction.count({ where: { status: "current", facts: { some: toCheckWhere } } });
 
-// What people should look at: facts read from page images or OCR waiting for a check, re-reads that changed
-// verified facts, and documents the agent couldn't read. Each with the current documents filed with that file.
+// What people should look at: facts nobody has verified yet (the agent's flags and less certain readings
+// called out), re-reads that changed verified facts, and documents the agent couldn't read. Each with the current documents filed with that file.
 export const getExtractionReviewQueue = async (db: Db) => {
   const select = {
     id: true,
@@ -296,7 +298,10 @@ export const getExtractionReviewQueue = async (db: Db) => {
     conflicts: true,
     createdAt: true,
     _count: { select: { facts: { where: toCheckWhere } } },
-    facts: { where: { needsHumanCheck: true, state: "active" }, select: { verifiedAt: true, definition: { select: { label: true, group: true } } } },
+    facts: {
+      where: { state: "active" },
+      select: { verifiedAt: true, method: true, needsHumanCheck: true, confidence: true, definition: { select: { label: true, group: true } } },
+    },
   } as const;
   const [toCheck, withConflicts, failed] = await Promise.all([
     db.documentExtraction.findMany({ where: { status: "current", facts: { some: toCheckWhere } }, select, orderBy: { createdAt: "asc" } }),
@@ -329,8 +334,11 @@ export const getExtractionReviewQueue = async (db: Db) => {
     failureReason: e.failureReason,
     conflicts: Array.isArray(e.conflicts) ? e.conflicts.length : 0,
     toCheck: e._count.facts,
-    // every fact that asked for a check, so a card can show how far along it is
-    flagged: e.facts.length,
+    // every active fact, so a card can show how far along it is (people's corrections count as done)
+    total: e.facts.length,
+    // of those still to check: the ones the agent asked a person to check, and the ones it read with less than high confidence
+    flagged: e.facts.filter((f) => !f.verifiedAt && f.needsHumanCheck).length,
+    lowConfidence: e.facts.filter((f) => !f.verifiedAt && f.method !== "human" && f.confidence !== "high").length,
     keysToCheck: Array.from(new Set(e.facts.filter((f) => !f.verifiedAt).map((f) => f.definition.label))),
     partsToCheck: Array.from(new Set(e.facts.filter((f) => !f.verifiedAt).map((f) => f.definition.group ?? "Other"))),
     createdAt: e.createdAt,
