@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
+  TbAlertTriangle,
   TbArrowBackUp,
   TbArrowLeft,
   TbArrowRight,
@@ -10,6 +11,7 @@ import {
   TbChecks,
   TbCircleCheck,
   TbCircleDashed,
+  TbFlag,
   TbKeyboard,
   TbLayoutSidebarRightCollapse,
   TbLayoutSidebarRightExpand,
@@ -47,10 +49,13 @@ const itemHref = (item: { id: string; name: string }) => `/inventory/items/${slu
 
 const isActive = (f: Fact) => !("state" in f) || f.state === undefined || f.state === "active"
 const isHuman = (f: Fact) => f.method === "human"
-// a fact a person still has to check
-const isOpen = (f: Fact) => isActive(f) && f.needsHumanCheck && !f.verified && !isHuman(f)
-// a fact "Approve all" would verify
-const isUnverified = (f: Fact) => isActive(f) && !f.verified && !isHuman(f)
+// a fact a person still has to check: anything the agent read that nobody verified. "Approve all" verifies these.
+const isOpen = (f: Fact) => isActive(f) && !f.verified && !isHuman(f)
+const isUnverified = isOpen
+// facts to look at most carefully: the agent asked for a check, or wasn't sure of its reading
+const isFlagged = (f: Fact) => f.needsHumanCheck && !isHuman(f)
+const isUncertain = (f: Fact) => f.confidence !== "high" && !isHuman(f)
+const needsAttention = (f: Fact) => isOpen(f) && (isFlagged(f) || isUncertain(f))
 
 const usePersisted = <T,>(key: string, fallback: T) => {
   const [value, setValue] = useState<T>(fallback)
@@ -85,9 +90,29 @@ const shortcuts: [string, string][] = [
 const StatusIcon = ({ fact }: { fact: Fact }) => {
   if (isHuman(fact)) return <TbUser className="size-4 shrink-0 text-info" title="Entered by a person" />
   if (fact.verified) return <TbCircleCheck className="size-4 shrink-0 text-success" title="Verified" />
-  if (fact.needsHumanCheck) return <TbCircleDashed className="size-4 shrink-0 text-warning" title="Waits for a check" />
-  return <TbCircleDashed className="size-4 shrink-0 text-base-content/30" title="Not checked; doesn't need a check" />
+  if (needsAttention(fact)) {
+    const why = [isFlagged(fact) && "the agent asked for a check", isUncertain(fact) && `read with ${fact.confidence} confidence`].filter(Boolean).join("; ")
+    return <TbAlertTriangle className={`size-4 shrink-0 ${fact.confidence === "low" ? "text-error" : "text-warning"}`} title={`Check carefully: ${why}`} />
+  }
+  return <TbCircleDashed className="size-4 shrink-0 text-base-content/40" title="Not checked yet" />
 }
+
+// Why the agent wants a closer look, as badges: its flag and its confidence.
+const AttentionBadges = ({ fact }: { fact: Fact }) => (
+  <>
+    {isFlagged(fact) && !fact.verified && (
+      <span className="badge badge-warning badge-xs gap-1" title="The agent asked a person to check this"><TbFlag className="size-3" />Flagged</span>
+    )}
+    {isUncertain(fact) && (
+      <span className={`badge badge-xs ${fact.confidence === "low" ? "badge-error" : "badge-warning"} ${fact.verified ? "badge-soft" : ""}`} title="How sure the agent was of its reading">
+        {fact.confidence} confidence
+      </span>
+    )}
+  </>
+)
+
+// Amber edge and tint for a fact still waiting that the agent flagged or wasn't sure of.
+const attentionClass = (f: Fact) => (!needsAttention(f) ? "" : f.confidence === "low" ? "border-l-4 border-l-error bg-error/5" : "border-l-4 border-l-warning bg-warning/10")
 
 type FactActions = {
   busy: boolean
@@ -158,7 +183,7 @@ const FactCard = ({
   <li
     data-fact={fact.id}
     onClick={onSelect}
-    className={`flex cursor-pointer flex-col gap-2 rounded-lg border p-3 transition ${selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-base-300 bg-base-100 hover:border-base-content/30"}`}
+    className={`flex cursor-pointer flex-col gap-2 rounded-lg border p-3 transition ${selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-base-300 bg-base-100 hover:border-base-content/30"} ${attentionClass(fact)}`}
   >
     <div className="flex items-start gap-3">
       <StatusIcon fact={fact} />
@@ -166,7 +191,7 @@ const FactCard = ({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-xs font-semibold uppercase tracking-wide text-base-content/50">{fact.label}</span>
           <MethodBadge method={fact.method} />
-          {fact.confidence !== "high" && <span className="badge badge-warning badge-soft badge-xs">{fact.confidence} confidence</span>}
+          <AttentionBadges fact={fact} />
         </div>
         <div className="text-base font-medium">
           {"component" in fact && fact.component && (
@@ -235,9 +260,9 @@ const RowTable = ({
                   <tr
                     data-fact={f.id}
                     onClick={() => onSelect(f.id)}
-                    className={`cursor-pointer align-top ${selected ? "bg-primary/10" : "hover:bg-base-200/60"}`}
+                    className={`cursor-pointer align-top ${selected ? "bg-primary/10" : needsAttention(f) ? (f.confidence === "low" ? "bg-error/5" : "bg-warning/10") : "hover:bg-base-200/60"}`}
                   >
-                    <td><StatusIcon fact={f} /></td>
+                    <td className={needsAttention(f) ? `border-l-4 ${f.confidence === "low" ? "border-l-error" : "border-l-warning"}` : ""}><StatusIcon fact={f} /></td>
                     {columns.map((c) => <td key={c} className="whitespace-nowrap">{cell(value[c])}</td>)}
                     <td><ActionButtons fact={f} shape={shape} a={a} /></td>
                   </tr>
@@ -247,7 +272,7 @@ const RowTable = ({
                       <td colSpan={columns.length + 1} className="pt-0">
                         <div className="mb-1 flex gap-1">
                           <MethodBadge method={f.method} />
-                          {f.confidence !== "high" && <span className="badge badge-warning badge-soft badge-xs">{f.confidence} confidence</span>}
+                          <AttentionBadges fact={f} />
                         </div>
                         <Provenance fact={f} replaced={replacedOf(f)} />
                       </td>
@@ -293,29 +318,22 @@ const ReviewScreen = ({ initial, nextId, waiting }: { initial: ExtractionReviewV
   const layout = useRef<HTMLDivElement>(null)
 
   const facts = extraction.facts
+  // facts already verified (or entered by people) when the screen opened. "To check" leaves them out; facts
+  // checked while it's open stay where they are, so the list doesn't jump.
+  const [doneOnOpen] = useState(() => new Set(initial.extraction.facts.filter((f) => f.verified || f.method === "human").map((f) => f.id)))
   const byId = useMemo(() => new Map(facts.map((f) => [f.id, f])), [facts])
   const replacedOf = useCallback((f: Fact) => ("replacesFactId" in f && f.replacesFactId ? byId.get(f.replacesFactId) : undefined), [byId])
 
-  // what's on screen: in "to check", the facts that asked for a check and people's corrections of them
-  const shown = useMemo(
-    () =>
-      facts.filter((f) => {
-        if (!isActive(f)) return false
-        if (mode === "all") return true
-        if (f.needsHumanCheck) return true
-        const replaced = replacedOf(f)
-        return !!replaced?.needsHumanCheck
-      }),
-    [facts, mode, replacedOf],
-  )
+  // what's on screen: in "to check", every fact that was waiting when the screen opened, with corrections made since
+  const shown = useMemo(() => facts.filter((f) => isActive(f) && (mode === "all" || !doneOnOpen.has(f.id))), [facts, mode, doneOnOpen])
 
   const parts = useMemo(() => {
     const map = new Map<string, Fact[]>()
     for (const f of shown) map.set(f.group, [...(map.get(f.group) ?? []), f])
-    return Array.from(map.entries()).map(([name, list]) => ({ name, facts: list, open: list.filter(isOpen).length, unverified: list.filter(isUnverified) }))
+    return Array.from(map.entries()).map(([name, list]) => ({ name, facts: list, open: list.filter(isOpen).length, attention: list.filter(needsAttention).length, unverified: list.filter(isUnverified) }))
   }, [shown])
 
-  const flagged = facts.filter((f) => f.needsHumanCheck && isActive(f)).length + facts.filter((f) => isHuman(f) && replacedOf(f)?.needsHumanCheck).length
+  const total = facts.filter(isActive).length
   const open = facts.filter(isOpen).length
   const current = parts.find((p) => p.name === part) ?? parts.find((p) => p.open > 0) ?? parts[0]
   const partFacts = useMemo(() => current?.facts ?? [], [current])
@@ -326,7 +344,7 @@ const ReviewScreen = ({ initial, nextId, waiting }: { initial: ExtractionReviewV
   }, [current, part])
   useEffect(() => {
     if (!partFacts.length) return
-    if (!selectedId || !partFacts.some((f) => f.id === selectedId)) setSelectedId((partFacts.find(isOpen) ?? partFacts[0]).id)
+    if (!selectedId || !partFacts.some((f) => f.id === selectedId)) setSelectedId((partFacts.find(needsAttention) ?? partFacts.find(isOpen) ?? partFacts[0]).id)
   }, [partFacts, selectedId])
 
   // the picked fact scrolls into view when the keyboard moves to it
@@ -538,7 +556,7 @@ const ReviewScreen = ({ initial, nextId, waiting }: { initial: ExtractionReviewV
   }, [partFacts])
 
   const items = Array.from(new Map(files.map((f) => [f.item.id, f.item])).values())
-  const done = flagged - open
+  const done = total - open
   const conflicts = "conflicts" in extraction && Array.isArray(extraction.conflicts) ? (extraction.conflicts as { key: string; reason: string; previousValue: unknown; newValue?: unknown }[]) : []
 
   return (
@@ -559,10 +577,10 @@ const ReviewScreen = ({ initial, nextId, waiting }: { initial: ExtractionReviewV
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {flagged > 0 && (
+          {total > 0 && (
             <div className="flex w-44 flex-col gap-1">
-              <div className="flex justify-between text-xs"><span>{done} of {flagged} checked</span>{open > 0 && <span className="text-warning">{open} left</span>}</div>
-              <progress className="progress progress-success h-1.5" value={done} max={flagged} />
+              <div className="flex justify-between text-xs"><span>{done} of {total} checked</span>{open > 0 && <span className="text-warning">{open} left</span>}</div>
+              <progress className="progress progress-success h-1.5" value={done} max={total} />
             </div>
           )}
           <div className="join">
@@ -627,7 +645,8 @@ const ReviewScreen = ({ initial, nextId, waiting }: { initial: ExtractionReviewV
                     >
                       {p.open === 0 ? <TbCircleCheck className={`size-4 shrink-0 ${current?.name === p.name ? "" : "text-success"}`} /> : <TbCircleDashed className="size-4 shrink-0" />}
                       <span className="flex-1 truncate" title={p.name}>{p.name}</span>
-                      {p.open > 0 && <span className={`badge badge-sm ${current?.name === p.name ? "" : "badge-warning badge-soft"}`}>{p.open}</span>}
+                      {p.attention > 0 && <TbAlertTriangle className={`size-4 shrink-0 ${current?.name === p.name ? "" : "text-warning"}`} title={`${p.attention} flagged or less certain`} />}
+                      {p.open > 0 && <span className={`badge badge-sm ${current?.name === p.name ? "" : "badge-ghost"}`}>{p.open}</span>}
                     </button>
                   </li>
                 ))}
@@ -652,10 +671,10 @@ const ReviewScreen = ({ initial, nextId, waiting }: { initial: ExtractionReviewV
 
           {/* facts of the part */}
           <main className="flex min-w-0 flex-col gap-3">
-            {open === 0 && flagged > 0 && (
+            {open === 0 && total > 0 && (
               <div className="flex flex-wrap items-center gap-3 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
                 <TbCircleCheck className="size-5 text-success" />
-                <span className="flex-1">Every fact that needed a check is checked.</span>
+                <span className="flex-1">Every fact is checked.</span>
                 {nextId ? (
                   <button type="button" className="btn btn-primary btn-sm" onClick={goNext}>Next document <TbArrowRight /> <span className="badge badge-sm">{waiting}</span></button>
                 ) : (
@@ -669,6 +688,9 @@ const ReviewScreen = ({ initial, nextId, waiting }: { initial: ExtractionReviewV
                 <span className="text-sm text-base-content/60">
                   {current.open > 0 ? `${current.open} of ${current.facts.length} left to check` : `${current.facts.length} fact${current.facts.length === 1 ? "" : "s"}, all checked`}
                 </span>
+                {current.attention > 0 && (
+                  <span className="badge badge-warning badge-soft badge-sm gap-1"><TbAlertTriangle className="size-3" />{current.attention} flagged or less certain</span>
+                )}
                 <button
                   type="button"
                   className="btn btn-success btn-sm ml-auto"
