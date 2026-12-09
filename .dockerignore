@@ -3,6 +3,12 @@ node_modules
 .next
 .git
 
+# Host-only Nix out-link to the Prisma engines (NixOS dev machines). It points into
+# /nix/store, which doesn't exist in the image, so the copied symlink dangles and
+# `next build` fails stat-ing it (ENOENT .prisma-engines). The image uses Prisma's
+# own prebuilt engines from npm install instead.
+.prisma-engines
+
 # Static records map DB row IDs to names and are generated per-environment.
 # Never bake a developer's locally-generated (dev DB) copies into the image —
 # they are scaffolded with placeholders at build time and regenerated against
