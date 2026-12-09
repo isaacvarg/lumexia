@@ -3,6 +3,12 @@ node_modules
 .next
 .git
 
+# Host-only Nix out-link to the Prisma engines (NixOS dev machines). It points into
+# /nix/store, which doesn't exist in the image, so the copied symlink dangles and
+# `next build` fails stat-ing it (ENOENT .prisma-engines). The image uses Prisma's
+# own prebuilt engines from npm install instead.
+.prisma-engines
+
 # NOTE: unlike the standard .dockerignore, this legacy build DELIBERATELY includes
 # configs/staticRecords/* in the build context. update-legacy.sh generates those
 # files from a copy of the live instance's database (real, per-instance row IDs)
