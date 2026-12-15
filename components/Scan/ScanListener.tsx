@@ -36,6 +36,8 @@ const ScanListener: React.FC<ScanListenerProps> = ({
 
       if (event.key === "Enter") {
         if (scannedData.trim() !== "") {
+          // The scanner's Enter would otherwise also press whichever button was tapped last.
+          event.preventDefault();
           onScanComplete(scannedData);
         }
         setScannedData(""); // Reset for the next scan

@@ -98,11 +98,31 @@ The workflow is:
    a worklist with each item marked *not checked*.
 2. **Conduct** — working through the warehouse, staff **scan a lot** to pull up
    the item being counted, then adjust, deplete, zero out depleted lots, or
-   generate a new lot as the physical count requires. Each item is marked
-   **audited** as it's finished.
+   generate a new lot as the physical count requires. Completing the item marks it
+   **audited** and returns to the scan prompt, ready for the next lot.
 3. **Close** — closing the audit records an **ending snapshot** for every item.
    Any item still left unchecked is flagged **incomplete**, and a confirmation
    warns how many remain before you close.
+
+Only lots of items in the open audit can be scanned. A lot of any other item is
+refused with a message, and nothing is changed.
+
+### Tablet and classic views
+
+Discrepancy audits open in a full-screen **tablet view** with two screens:
+
+- **Scan** — the scan prompt, the audit's progress, and the list of items still to
+  do. If a label is missing or damaged, search for the item or tap it in the list.
+- **Count** — every lot of the item, with the scanned lot first. For each lot, tap
+  **Count matches** or **Change count**, which opens a number pad. **Add a found
+  lot** records stock that has no lot yet, starting at the quantity you count.
+
+Scanning a lot of a different item before completing the current one asks whether to
+complete it first, so an item isn't left unaudited by accident.
+
+The original interface is still available: **Use classic view** switches to it and
+**Use tablet view** switches back. The choice is saved to your account, and an item
+you have open stays open when you switch.
 
 ### Benefits
 

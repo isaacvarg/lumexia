@@ -35,3 +35,11 @@ export const parseScanPayload = (raw: string): ParsedScan => {
   // Bare UUID (no known prefix) — treat as a legacy lot label.
   return { type: SCAN_TYPES.lot, id: value };
 };
+
+const PAYLOAD_AT_END =
+  /(?:(?:sample|lot):)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// A scanner types like a keyboard, so its payload can land after characters typed earlier.
+// Returns the payload at the end of the input, or null when there isn't one.
+export const findScanPayload = (raw: string): string | null =>
+  raw.trim().match(PAYLOAD_AT_END)?.[0] ?? null;

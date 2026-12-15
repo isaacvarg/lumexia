@@ -5,11 +5,14 @@ import { purchaseOrderStatuses } from "@/configs/staticRecords/purchaseOrderStat
 import { recordStatuses } from "@/configs/staticRecords/recordStatuses";
 import prisma from "@/lib/prisma"
 
-export const getDisrepancyItem = async (itemId: string) => {
+// An item has one audit item row per discrepancy audit it was ever part of, so the lookup must be
+// scoped to the audit being conducted. Returns null when the item isn't part of that audit.
+export const getDisrepancyItem = async (itemId: string, auditId: string) => {
 
-  const item = await prisma.discrepancyAuditItem.findFirstOrThrow({
+  const item = await prisma.discrepancyAuditItem.findFirst({
     where: {
       itemId,
+      discrepancyAuditId: auditId,
       item: {
         recordStatusId: {
           not: recordStatuses.archived
@@ -41,9 +44,29 @@ export const getDisrepancyItem = async (itemId: string) => {
     }
   });
 
+  if (!item) return null;
+
   const inventory = await getOnHandByItem(item.itemId);
   const lastInventoryAudit = inventory.lastAudited;
-  const lastDiscrepancyAudit = item.discrepancyAuditItemTransaction.length > 0 ? item.discrepancyAuditItemTransaction[0] : null;
+
+  // across every discrepancy audit, not only this one
+  const lastDiscrepancyAudit = await prisma.discrepancyAuditItemTransaction.findFirst({
+    where: {
+      auditItem: {
+        itemId: item.itemId,
+      }
+    },
+    include: {
+      transaction: {
+        include: {
+          user: true
+        }
+      },
+    },
+    orderBy: {
+      createdAt: 'desc'
+    }
+  });
 
   const lastPo = await prisma.purchaseOrderItem.findFirst({
     where: {
@@ -70,4 +93,4 @@ export const getDisrepancyItem = async (itemId: string) => {
 }
 
 
-export type DiscrepancyItem = Awaited<ReturnType<typeof getDisrepancyItem>>
+export type DiscrepancyItem = NonNullable<Awaited<ReturnType<typeof getDisrepancyItem>>>

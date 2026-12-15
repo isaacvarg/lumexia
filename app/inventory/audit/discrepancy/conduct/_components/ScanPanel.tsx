@@ -2,15 +2,19 @@
 import { Panels } from "@/components/Panels"
 import ScanListener from "@/components/Scan/ScanListener"
 import SectionTitle from "@/components/Text/SectionTitle"
+import useToast from "@/hooks/useToast"
+import { scanProblems } from "../_functions/scanProblems"
 import { useDiscrepancyActions, useDiscrepancySelection } from "@/store/discrepancySlice"
 
 const ScanPanel = () => {
 
-    const { mode, item } = useDiscrepancySelection()
+    const { item } = useDiscrepancySelection()
     const { setSelectedItem } = useDiscrepancyActions()
-    const handleScan = (lotId: string) => {
+    const { toast } = useToast()
+    const handleScan = async (lotId: string) => {
 
-        setSelectedItem(lotId);
+        const result = await setSelectedItem(lotId);
+        if (result !== 'opened') toast(scanProblems[result].title, scanProblems[result].description, 'error')
     }
 
     return (

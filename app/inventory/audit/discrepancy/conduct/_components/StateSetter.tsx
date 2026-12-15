@@ -6,12 +6,14 @@ import { useEffect } from "react"
 const StateSetter = ({ auditId }: { auditId: string }) => {
 
     const { item } = useDiscrepancySelection()
-    const { getNoteTypes, getNotes, getDiscrepancyAudit } = useDiscrepancyActions()
+    const { getNoteTypes, getNotes, getDiscrepancyAudit, reset } = useDiscrepancyActions()
 
     useEffect(() => {
         getDiscrepancyAudit(auditId)
 
-    }, [auditId, getDiscrepancyAudit])
+        // the store outlives the page: don't carry an item or its quantities into the next visit
+        return () => reset()
+    }, [auditId, getDiscrepancyAudit, reset])
 
     useEffect(() => {
         getNotes()

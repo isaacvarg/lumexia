@@ -65,7 +65,7 @@ export const beginDiscrepancyAuditCascade = async (itemTypeId: string | null) =>
   //create the audit items
   const defaultItemStatus = discrepancyAuditItemStatuses.notChecked;
   const lb = uom.pounds;
-  const auditItems = await Promise.all(withInventory.map(async (item) => {
+  await Promise.all(withInventory.map(async (item) => {
     const itemResponse = await prisma.discrepancyAuditItem.create({
       data: {
         itemId: item.item?.id || '',
@@ -81,5 +81,5 @@ export const beginDiscrepancyAuditCascade = async (itemTypeId: string | null) =>
     return itemResponse;
   }));
 
-  return auditItems;
+  return audit;
 }
