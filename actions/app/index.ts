@@ -2,7 +2,7 @@ import { getActivity } from "./activity/getActivity";
 import { getConfigByGroup } from "./configs/getByGroup";
 import { ensureInventoryAuditConfigs, getInventoryAuditConfig } from "./configs/getInventoryAuditConfig";
 import { updateManyConfigs } from "./configs/updateMany";
-import { updateCompanyConfigs } from "./configs/updateCompanyConfigs";
+import { updateCoaConfigs, updateCompanyConfigs } from "./configs/updateCompanyConfigs";
 import { ensurePurchasingConfigs, getGlobalPoNotes, updateGlobalPoNotes } from "./configs/purchasingConfigs";
 import { updateCompanyImage } from "./images/updateCompanyImage";
 import { getCompanyPdfImages } from "./images/getCompanyPdfImages";
@@ -21,6 +21,7 @@ export const appActions = {
     getByGroup: getConfigByGroup,
     updateMany: updateManyConfigs,
     updateCompany: updateCompanyConfigs,
+    updateCoa: updateCoaConfigs,
     ensureInventoryAuditConfigs,
     getInventoryAuditConfig,
     ensurePurchasing: ensurePurchasingConfigs,

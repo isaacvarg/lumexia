@@ -3,6 +3,7 @@
 // form's save (updateCompanyConfigs) never overwrites them.
 export const companyImageKeys = {
   logo: 'logoFileId',
+  coaLogo: 'coaLogoFileId',
   microFormTemplate: 'microFormTemplateFileId',
   signature: 'signatureFileId',
 } as const

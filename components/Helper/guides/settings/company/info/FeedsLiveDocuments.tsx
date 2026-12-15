@@ -15,7 +15,8 @@ const FeedsLiveDocuments = () => {
             Purchase Order and Certificate of Analysis PDFs
           </span>{" "}
           read from — editing a value here changes what prints on those documents
-          going forward.
+          going forward. Certificates use the COA tab&apos;s details instead when
+          any are filled in.
         </GuideTypo.Item>
         <GuideTypo.Item>
           Fields are stored as generic app <span className="font-mono">configs</span>{" "}

@@ -12,7 +12,7 @@ const TabButton = ({ tab }: { tab: CompanySettingsTab }) => {
       className={`capitalize min-w-40 btn btn-secondary ${isSelected ? '' : 'btn-dash'}  `}
       onClick={() => setActiveTab('companySettings', tab)}
     >
-      {tab}
+      {tab === 'coa' ? 'COA' : tab}
     </button>
   )
 }

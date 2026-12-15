@@ -8,6 +8,7 @@ import TabsContainer from "./_components/shared/TabsContainer"
 import CompanySettingsHelper from "./_components/shared/CompanySettingsHelper"
 import CompanyInfoForm from "./_components/CompanyInfoForm"
 import CompanyImagesForm from "./_components/CompanyImagesForm"
+import CoaSettingsForm from "./_components/CoaSettingsForm"
 
 const CompanySettingsPage = async () => {
 
@@ -31,6 +32,7 @@ const CompanySettingsPage = async () => {
       <TabsContainer
         info={<CompanyInfoForm company={company} />}
         images={<CompanyImagesForm images={imageUrls} />}
+        coa={<CoaSettingsForm company={company} logoUrl={imageUrls.coaLogo} />}
       />
     </div>
   )
