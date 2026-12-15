@@ -4,28 +4,50 @@ import SectionTitle from "@/components/Text/SectionTitle"
 import { usePurchasingActions, usePurchasingSelection } from "@/store/purchasingSlice"
 import { toFracitonalDigits } from "@/utils/data/toFractionalDigits"
 import { useStore } from "@tanstack/react-form"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { handleLineItemUpdates } from "../../_functions/handleLineItemUpdates"
 import { useRouter } from "next/navigation"
 import { TbPlus, TbTrash, TbX } from "react-icons/tb"
 import AddItem from "./AddItem"
-import purchaseOrderItemActions from "@/actions/purchasing/purchaseOrderItemActions"
+import { removeLineItem } from "../../_functions/removeLineItem"
+import useToast from "@/hooks/useToast"
 import { useHotkeys } from "react-hotkeys-hook"
 
-const LineItemRow = ({ form, index, options, itemName }: {
+const LineItemRow = ({ form, index, id, options, itemName, onRemoved }: {
   form: any,
   index: number,
+  id: string,
   options: any,
-  itemName: string
+  itemName: string,
+  onRemoved: (id: string) => void
 }) => {
-  const { quantity, pricePerUnit, id } = useStore(form.store, (state: any) => state.values.items[index]);
+  // the row can briefly outlive its values while it's being removed
+  const { quantity, pricePerUnit } = useStore(form.store, (state: any) => state.values.items[index]) ?? { quantity: 0, pricePerUnit: 0 };
   const total = toFracitonalDigits.curreny(quantity * pricePerUnit);
   const router = useRouter()
+  const { toast } = useToast()
+  const [isRemoving, setIsRemoving] = useState(false)
 
   const handleRemove = async () => {
-    await purchaseOrderItemActions.deleteOne({ id, });
-    router.refresh()
+    setIsRemoving(true)
+    try {
+      const result = await removeLineItem(id)
 
+      if (result === 'received') {
+        toast('Item not removed', `${itemName} has already been received, so it has to stay on this order.`, 'error')
+        return
+      }
+
+      onRemoved(id)
+      // looked up now because removing another row may have shifted this one
+      const currentIndex = form.state.values.items.findIndex((i: any) => i.id === id)
+      if (currentIndex !== -1) await form.removeFieldValue('items', currentIndex)
+      router.refresh()
+    } catch {
+      toast('Item not removed', `${itemName} could not be removed. Please try again.`, 'error')
+    } finally {
+      setIsRemoving(false)
+    }
   }
 
   return (
@@ -62,6 +84,8 @@ const LineItemRow = ({ form, index, options, itemName }: {
           <button
             type="button"
             onClick={() => handleRemove()}
+            disabled={isRemoving}
+            aria-label={`Remove ${itemName}`}
             className="btn btn-soft btn-error"
           >
             <TbTrash className={'size-4'} />
@@ -106,6 +130,16 @@ const EditMode = () => {
 
     }
   });
+
+  // a refresh that started before a removal finished can still contain the removed item
+  const removedIds = useRef(new Set<string>())
+
+  // the form ignores new defaults once it has been changed, so newly added items are appended by hand
+  useEffect(() => {
+    const current = form.state.values.items
+    const added = defaultValues.filter(d => !removedIds.current.has(d.id) && !current.some(c => c.id === d.id))
+    if (added.length > 0) form.setFieldValue('items', [...current, ...added])
+  }, [defaultValues, form])
 
   useHotkeys('ctrl+r', () => setIsAddMode(state => !state), { preventDefault: true })
 
@@ -152,8 +186,10 @@ const EditMode = () => {
                           key={item.id}
                           form={form}
                           index={i}
+                          id={item.id}
                           options={options}
                           itemName={item.itemName}
+                          onRemoved={(id) => removedIds.current.add(id)}
                         />
                       )
                     })}
