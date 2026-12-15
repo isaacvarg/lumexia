@@ -40,6 +40,10 @@ new BPR in **Draft** status and does the setup work automatically:
 - Creates a [lot](/docs/inventory/lot-numbers) for the produced item (starting at
   zero quantity) that the finished batch will fill.
 
+If a [planned material switch](/docs/production/mbpr#planned-material-switches)
+is due for the item, the batch is blocked and nothing is created until the new
+MBPR version is active. The same check runs when a draft moves to production.
+
 "Requesting a batch" therefore means instantiating a ready-to-work draft from the
 master recipe. From there, planning works its material sufficiency and schedules
 it.

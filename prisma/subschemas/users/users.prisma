@@ -39,6 +39,8 @@ model User {
     experimentSamplePreparationSteps    ExperimentSamplePreparationStep[] @relation("ExperimentSamplePreparationStepCompletedBy")
     experimentSampleNotes               ExperimentSampleNote[]
     experimentSampleMeasurements        ExperimentSampleMeasurement[]     @relation("ExperimentSampleMeasurementCreatedBy")
+    plannedMaterialSwitchesOwned        PlannedMaterialSwitch[]           @relation("PlannedMaterialSwitchOwner")
+    plannedMaterialSwitchesCreated      PlannedMaterialSwitch[]           @relation("PlannedMaterialSwitchCreatedBy")
 
     @@map("users")
 }

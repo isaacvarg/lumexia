@@ -34,6 +34,9 @@ model Item {
     reorderingRule               ReorderingRule?
     experimentsAsPrimarySubject  Experiment[]
     experimentVariantMaterials   ExperimentVariantMaterial[]
+    plannedSwitchesProduces      PlannedMaterialSwitch[]       @relation("PlannedMaterialSwitchProduces")
+    plannedSwitchesFrom          PlannedMaterialSwitch[]       @relation("PlannedMaterialSwitchFrom")
+    plannedSwitchesTo            PlannedMaterialSwitch[]       @relation("PlannedMaterialSwitchTo")
 
     @@map("items")
 }

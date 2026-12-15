@@ -25,8 +25,8 @@ These are the figures shown on the **Inventory** tab of the
 | --- | --- | --- |
 | **On Hand** | Physical quantity currently in stock across all lots of the item. | For each lot, its starting quantity plus or minus every transaction; summed over all of the item's lots. |
 | **On Order** | Quantity from open purchase orders that has not yet been received. | The sum of purchase order line quantities for the item, excluding lines on orders already fully received. |
-| **Allocated** | Quantity committed to confirmed batches that have not yet consumed their materials. | The sum of bill-of-material quantities on batch records in a confirmed state (queued, staging materials, compounding, awaiting materials, or completed). |
-| **Soft Allocated** | Quantity committed to **draft** batches not yet confirmed. Becomes Allocated once the batch is confirmed. | The sum of bill-of-material quantities on batch records still in draft. |
+| **Allocated** | Quantity committed to confirmed batches that have not yet consumed their materials. | The sum of bill-of-material quantities on batch records in a confirmed state (awaiting materials, known material arrival, queued, staging materials, compounding, or completed). |
+| **Soft Allocated** | Quantity committed to batches still being planned. Becomes Allocated once the batch is confirmed. | The sum of bill-of-material quantities on batch records in draft, allocating materials, or verifying BOM fulfillment. |
 | **Available** | The quantity free to be allocated right now. | On Hand − Allocated |
 | **Soft Availability** | The quantity that would remain free if every current draft batch were confirmed. | On Hand − Allocated − Soft Allocated |
 

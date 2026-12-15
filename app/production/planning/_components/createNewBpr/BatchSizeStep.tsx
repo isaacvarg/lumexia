@@ -7,14 +7,20 @@ import useDialog from '@/hooks/useDialog'
 import { Item } from '@/types/item'
 import { recordStatuses } from '@/configs/staticRecords/recordStatuses'
 import { useRouter } from 'next/navigation'
+import BlockedNotice from '@/components/MaterialSwitch/BlockedNotice'
+import { MaterialSwitchBlocked } from '@/lib/materialSwitch/result'
 
 const BatchSizeStep = ({ selectedMbprId, selectedItem }: { selectedMbprId: string | null, selectedItem: Item | null }) => {
 
   const [sizes, setSizes] = useState<BatchSize[]>([])
+  const [isCreating, setIsCreating] = useState(false)
+  const [blocked, setBlocked] = useState<{ size: BatchSize, result: MaterialSwitchBlocked } | null>(null)
   const router = useRouter()
   const { resetDialogContext } = useDialog()
 
-  const handleSizeSelection = async (size: BatchSize) => {
+  const handleSizeSelection = async (size: BatchSize, overrideReason?: string) => {
+
+    if (isCreating) return
 
     if (!selectedMbprId) { throw new Error("No MBPR selected.") }
 
@@ -26,12 +32,19 @@ const BatchSizeStep = ({ selectedMbprId, selectedItem }: { selectedMbprId: strin
       selectedItem,
     }
 
-    await createBpr(data)
-    router.refresh()
-    resetDialogContext()
-    location.reload()
-
-
+    setIsCreating(true)
+    try {
+      const result = await createBpr(data, overrideReason)
+      if (result.status === 'blocked') {
+        setBlocked({ size, result })
+        return
+      }
+      router.refresh()
+      resetDialogContext()
+      location.reload()
+    } finally {
+      setIsCreating(false)
+    }
   }
 
   useEffect(() => {
@@ -50,6 +63,19 @@ const BatchSizeStep = ({ selectedMbprId, selectedItem }: { selectedMbprId: strin
     getSizes();
   }, [selectedMbprId])
 
+
+  if (blocked) {
+    return (
+      <div>
+        <Dialog.Title>Batch Blocked</Dialog.Title>
+        <BlockedNotice
+          result={blocked.result}
+          onBack={() => setBlocked(null)}
+          onOverride={(reason) => handleSizeSelection(blocked.size, reason)}
+        />
+      </div>
+    )
+  }
 
   return (
     <div>

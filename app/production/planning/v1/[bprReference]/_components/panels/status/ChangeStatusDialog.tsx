@@ -3,6 +3,7 @@ import Dialog from "@/components/Dialog"
 import { BprStatus } from "@/types/bprStatus"
 import { revalidatePage } from "@/actions/app/revalidatePage"
 import useDialog from "@/hooks/useDialog"
+import useToast from "@/hooks/useToast"
 import { overrideBprStatus } from "@/lib/bpr/overrideBprStatus"
 import { usePlanningDashboardActions, usePlanningDashboardSelection } from "@/store/planningDashboardSlice"
 
@@ -12,11 +13,17 @@ const ChangeStatusDialog = () => {
   const { bpr, bprStatuses } = usePlanningDashboardSelection()
   const { getBpr } = usePlanningDashboardActions()
   const { resetDialogContext } = useDialog()
+  const { toast } = useToast()
 
   const handleClick = async (statusId: string) => {
 
     if (!bpr) return;
-    await overrideBprStatus(bpr.id, statusId)
+    const result = await overrideBprStatus(bpr.id, statusId)
+    if (result.status === 'blocked') {
+      const [block] = result.blocks
+      toast('Batch Blocked', `${block.productName} must switch to ${block.toItemName} first. Open the batch's status to see why.`, 'error')
+      return
+    }
     getBpr(bpr.id)
     resetDialogContext()
   }

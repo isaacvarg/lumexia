@@ -1,4 +1,5 @@
 import PageTitle from '@/components/Text/PageTitle'
+import Link from 'next/link'
 import React from 'react'
 import CreateEditMBPR from './_components/CreateEditMBPR'
 import { productionActions } from '@/actions/production'
@@ -15,8 +16,9 @@ const MbprMainPage = async () => {
 
       <PageTitle>Master Batch Production Records</PageTitle>
 
-      <div className='flex justify-start'>
+      <div className='flex justify-start gap-3'>
         <CreateEditMBPR />
+        <Link href='/production/mbpr/material-switches' className='btn'>Material Switches</Link>
       </div>
 
       <MbprTable mbprs={mbprs} />
