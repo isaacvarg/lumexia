@@ -1,7 +1,7 @@
 "use server"
 
 import { getLotsByItem } from "@/actions/auxiliary/getLotsByItem"
-import { bprStatuses } from "@/configs/staticRecords/bprStatuses";
+import { allocatedBprStatusIds, softAllocatedBprStatusIds } from "@/lib/bpr/allocation"
 import { recordStatuses } from "@/configs/staticRecords/recordStatuses";
 import prisma from "@/lib/prisma";
 
@@ -11,7 +11,6 @@ export const getInventory = async (itemId: string) => {
 
 
   const lots = await getLotsByItem(itemId);
-  const { queued, stagingMaterials, compounding, completed, awaitingMaterials, draft, allocatingMaterials, verifyingBomFulfillment } = bprStatuses;
 
 
   const item = await prisma.item.findFirst({
@@ -30,11 +29,7 @@ export const getInventory = async (itemId: string) => {
         itemId,
       },
       bpr: {
-        OR: [
-          { bprStatusId: draft },
-          { bprStatusId: allocatingMaterials },
-          { bprStatusId: verifyingBomFulfillment },
-        ]
+        bprStatusId: { in: softAllocatedBprStatusIds }
       }
     },
     include: {
@@ -61,13 +56,7 @@ export const getInventory = async (itemId: string) => {
         itemId,
       },
       bpr: {
-        OR: [
-          { bprStatusId: queued },
-          { bprStatusId: stagingMaterials },
-          { bprStatusId: compounding },
-          { bprStatusId: completed },
-          { bprStatusId: awaitingMaterials },
-        ]
+        bprStatusId: { in: allocatedBprStatusIds }
       }
     },
     include: {
@@ -91,7 +80,7 @@ export const getInventory = async (itemId: string) => {
       bom: {
         itemId,
       },
-      bpr: { bprStatusId: draft },
+      bpr: { bprStatusId: { in: softAllocatedBprStatusIds } },
     }
   })
 

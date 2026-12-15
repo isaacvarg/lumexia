@@ -2,7 +2,7 @@
 
 import prisma from "@/lib/prisma"
 import { getLotsByItem } from "../auxiliary/getLotsByItem"
-import { bprStatuses } from "@/configs/staticRecords/bprStatuses";
+import { allocatedBprStatusIds, softAllocatedBprStatusIds } from "@/lib/bpr/allocation"
 import { recordStatuses } from "@/configs/staticRecords/recordStatuses";
 import { getOnOrderQuantity } from "./getOnOrderQuantity";
 
@@ -21,7 +21,6 @@ export const getInventory = async (itemId: string) => {
     }
   })
   const lots = await getLotsByItem(itemId);
-  const { queued, stagingMaterials, compounding, completed, awaitingMaterials, draft } = bprStatuses;
 
   const allocated = await prisma.bprBillOfMaterials.findMany({
     where: {
@@ -29,13 +28,7 @@ export const getInventory = async (itemId: string) => {
         itemId,
       },
       bpr: {
-        OR: [
-          { bprStatusId: queued },
-          { bprStatusId: stagingMaterials },
-          { bprStatusId: compounding },
-          { bprStatusId: completed },
-          { bprStatusId: awaitingMaterials },
-        ]
+        bprStatusId: { in: allocatedBprStatusIds }
       }
     },
     include: {
@@ -60,7 +53,7 @@ export const getInventory = async (itemId: string) => {
         itemId,
       },
       bpr: {
-        bprStatusId: draft,
+        bprStatusId: { in: softAllocatedBprStatusIds },
       }
     }
   })

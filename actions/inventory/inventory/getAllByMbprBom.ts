@@ -2,7 +2,7 @@
 
 import { getLotsByItem } from "@/actions/auxiliary/getLotsByItem"
 import prisma from "@/lib/prisma"
-import { bprStatuses } from "@/configs/staticRecords/bprStatuses"
+import { allocatedBprStatusIds, softAllocatedBprStatusIds } from "@/lib/bpr/allocation"
 import { recordStatuses } from "@/configs/staticRecords/recordStatuses"
 import { ItemActiveMbpr } from "@/app/inventory/items/[name]/_actions/production/getActiveMbpr"
 
@@ -11,7 +11,6 @@ export const getAllInventoryByMbprBom = async (mbpr: NonNullable<ItemActiveMbpr>
 
   if (!activeBatchSize) return []
 
-  const { queued, stagingMaterials, compounding, completed, awaitingMaterials, draft } = bprStatuses
 
   const data = await Promise.all(mbpr.BillOfMaterial.map(async (line) => {
 
@@ -23,13 +22,7 @@ export const getAllInventoryByMbprBom = async (mbpr: NonNullable<ItemActiveMbpr>
       where: {
         bom: { itemId: line.itemId },
         bpr: {
-          OR: [
-            { bprStatusId: queued },
-            { bprStatusId: stagingMaterials },
-            { bprStatusId: compounding },
-            { bprStatusId: completed },
-            { bprStatusId: awaitingMaterials },
-          ]
+          bprStatusId: { in: allocatedBprStatusIds }
         }
       },
       include: {
@@ -47,7 +40,7 @@ export const getAllInventoryByMbprBom = async (mbpr: NonNullable<ItemActiveMbpr>
     const softAllocated = await prisma.bprBillOfMaterials.findMany({
       where: {
         bom: { itemId: line.itemId },
-        bpr: { bprStatusId: draft },
+        bpr: { bprStatusId: { in: softAllocatedBprStatusIds } },
       }
     })
 
