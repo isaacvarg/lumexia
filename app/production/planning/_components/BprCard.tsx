@@ -2,12 +2,14 @@ import { BprStatus } from '@/actions/production/getBprStatuses'
 import { PlanningBpr } from '@/actions/production/getPlanningBprs'
 import Dropdown from '@/components/Dropdown'
 import { overrideBprStatus } from '@/lib/bpr/overrideBprStatus'
+import useToast from '@/hooks/useToast'
 import { useRouter } from 'next/navigation'
 import React from 'react'
 
 const BprCard = ({ bpr, statuses }: { bpr: PlanningBpr, statuses: BprStatus[] }) => {
 
   const router = useRouter()
+  const { toast } = useToast()
   const statusOptions = statuses.map((status) => ({
     label: status.name,
     value: status.id,
@@ -21,7 +23,12 @@ const BprCard = ({ bpr, statuses }: { bpr: PlanningBpr, statuses: BprStatus[] })
   }
 
   const handleStatusDropdown = async (value: string) => {
-    await overrideBprStatus(bpr.id, value);
+    const result = await overrideBprStatus(bpr.id, value);
+    if (result.status === 'blocked') {
+      const [block] = result.blocks
+      toast('Batch Blocked', `${block.productName} must switch to ${block.toItemName} first. Open the batch's status to see why.`, 'error')
+      return
+    }
     location.reload()
   }
 

@@ -1522,7 +1522,7 @@ model Lot {
   lotOrigin         LotOrigin?
   uom               UnitOfMeasurement  @relation(fields: [uomId], references: [id])
   qcRecords         QcRecord[]
-  qcCoaImports QcCoaImport[]
+  qcCoaImports      QcCoaImport[]
   notes             LotNote[]
   purchaseOrderItem PurchaseOrderItem?
   ItemFile          ItemFile[]
@@ -1778,37 +1778,37 @@ model ItemFileType {
 // surrogateFor: this item has no document of its own, so it uses another item's (same File, no copy);
 // surrogateReason says why. Flagged stale when that document is superseded. Never for lot documents.
 model ItemFile {
-  id                     String         @id @default(uuid())
-  fileTypeId             String         @map("file_type_id")
-  fileId                 String         @map("file_id")
-  itemId                 String         @map("item_id")
-  lotId                  String?        @map("lot_id")
-  supplierId             String?        @map("supplier_id")
+  id                     String           @id @default(uuid())
+  fileTypeId             String           @map("file_type_id")
+  fileId                 String           @map("file_id")
+  itemId                 String           @map("item_id")
+  lotId                  String?          @map("lot_id")
+  supplierId             String?          @map("supplier_id")
   // the lot printed on a supplier document; matches it to our lot when that lot has no document yet
-  supplierLotNumber      String?        @map("supplier_lot_number")
-  purchaseOrderId        String?        @map("purchase_order_id")
-  issuer                 String         @default("supplier")
-  issuedAt               DateTime?      @map("issued_at")
-  expiresAt              DateTime?      @map("expires_at")
+  supplierLotNumber      String?          @map("supplier_lot_number")
+  purchaseOrderId        String?          @map("purchase_order_id")
+  issuer                 String           @default("supplier")
+  issuedAt               DateTime?        @map("issued_at")
+  expiresAt              DateTime?        @map("expires_at")
   revision               String?
-  supersededAt           DateTime?      @map("superseded_at")
-  derivedFromId          String?        @map("derived_from_id")
-  surrogateForItemFileId String?        @map("surrogate_for_item_file_id")
-  surrogateReason        String?        @map("surrogate_reason")
-  createdAt              DateTime       @default(now()) @map("created_at")
-  updatedAt              DateTime       @updatedAt @map("updated_at")
-  fileType               ItemFileType   @relation(fields: [fileTypeId], references: [id])
-  file                   File           @relation(fields: [fileId], references: [id])
-  item                   Item           @relation(fields: [itemId], references: [id])
-  lot                    Lot?           @relation(fields: [lotId], references: [id])
-  supplier               Supplier?      @relation(fields: [supplierId], references: [id])
-  purchaseOrder          PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
-  derivedFrom            ItemFile?      @relation("ItemFileDerivation", fields: [derivedFromId], references: [id], onDelete: SetNull)
-  derivatives            ItemFile[]     @relation("ItemFileDerivation")
-  surrogateFor           ItemFile?      @relation("ItemFileSurrogate", fields: [surrogateForItemFileId], references: [id], onDelete: SetNull)
-  surrogates             ItemFile[]     @relation("ItemFileSurrogate")
-  qcBaselines QcItemBaseline[]
-  qcCoaImports QcCoaImport[]
+  supersededAt           DateTime?        @map("superseded_at")
+  derivedFromId          String?          @map("derived_from_id")
+  surrogateForItemFileId String?          @map("surrogate_for_item_file_id")
+  surrogateReason        String?          @map("surrogate_reason")
+  createdAt              DateTime         @default(now()) @map("created_at")
+  updatedAt              DateTime         @updatedAt @map("updated_at")
+  fileType               ItemFileType     @relation(fields: [fileTypeId], references: [id])
+  file                   File             @relation(fields: [fileId], references: [id])
+  item                   Item             @relation(fields: [itemId], references: [id])
+  lot                    Lot?             @relation(fields: [lotId], references: [id])
+  supplier               Supplier?        @relation(fields: [supplierId], references: [id])
+  purchaseOrder          PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id])
+  derivedFrom            ItemFile?        @relation("ItemFileDerivation", fields: [derivedFromId], references: [id], onDelete: SetNull)
+  derivatives            ItemFile[]       @relation("ItemFileDerivation")
+  surrogateFor           ItemFile?        @relation("ItemFileSurrogate", fields: [surrogateForItemFileId], references: [id], onDelete: SetNull)
+  surrogates             ItemFile[]       @relation("ItemFileSurrogate")
+  qcBaselines            QcItemBaseline[]
+  qcCoaImports           QcCoaImport[]
   inboxFiling            InboxFiling?
 
   @@index([itemId])
@@ -1873,7 +1873,7 @@ model ItemType {
   id                      String                    @id @default(uuid())
   name                    String
   // prefix for generated reference codes (SKUs), e.g. RAW -> RAW0001
-  skuPrefix               String? @map("sku_prefix")
+  skuPrefix               String?                   @map("sku_prefix")
   createdAt               DateTime                  @default(now()) @map("created_at")
   updatedAt               DateTime                  @updatedAt @map("updated_at")
   items                   Item[]
@@ -1916,7 +1916,7 @@ model Item {
   pricingExaminations                  PricingExamination[]
   consumerContainerArchives            ConsumerContainerArchive[]
   qcItemParameters                     QcItemParameter[]
-  qcBaseline QcItemBaseline?
+  qcBaseline                           QcItemBaseline?
   discrepancyAuditItems                DiscrepancyAuditItem[]
   discreteUnitOfMeasurementConversions DiscreteUnitOfMeasurementConversion[]
   reorderingRule                       ReorderingRule?
@@ -1934,6 +1934,9 @@ model Item {
   ItemNote                             ItemNote[]
   BillOfMaterial                       BillOfMaterial[]
   MasterBatchProductionRecord          MasterBatchProductionRecord[]
+  plannedSwitchesProduces              PlannedMaterialSwitch[]               @relation("PlannedMaterialSwitchProduces")
+  plannedSwitchesFrom                  PlannedMaterialSwitch[]               @relation("PlannedMaterialSwitchFrom")
+  plannedSwitchesTo                    PlannedMaterialSwitch[]               @relation("PlannedMaterialSwitchTo")
 
   @@map("items")
 }
@@ -2003,16 +2006,17 @@ model BatchProductionRecord {
   status    BprStatus                   @relation(fields: [bprStatusId], references: [id])
   batchSize BatchSize                   @relation(fields: [batchSizeId], references: [id])
 
-  bprBatchSteps       BprBatchStep[]
-  lotOrigin           LotOrigin?
-  qcRecords           QcRecord[]
-  timerEntries        BprTimerEntry[]
-  NotionBpr           NotionBpr[]
-  BprBillOfMaterials  BprBillOfMaterials[]
-  BprNote             BprNote[]
-  BprStatusTransition BprStatusTransition[]
-  RequestBpr          RequestBpr[]
-  MicroSubmission     MicroSubmission[]
+  bprBatchSteps                 BprBatchStep[]
+  lotOrigin                     LotOrigin?
+  qcRecords                     QcRecord[]
+  timerEntries                  BprTimerEntry[]
+  NotionBpr                     NotionBpr[]
+  BprBillOfMaterials            BprBillOfMaterials[]
+  BprNote                       BprNote[]
+  BprStatusTransition           BprStatusTransition[]
+  RequestBpr                    RequestBpr[]
+  MicroSubmission               MicroSubmission[]
+  PlannedMaterialSwitchOverride PlannedMaterialSwitchOverride[]
 
   @@map("batch_production_records")
 }
@@ -2437,6 +2441,61 @@ model CompoundingVessel {
   ProducedPricingDataArchive  ProducedPricingDataArchive[]
 
   @@map("compounding_vessels")
+}
+
+// A planned change of one material in a product's MBPR, made when the old material runs out or
+// on a set date, whichever comes first (see lib/materialSwitch). Tied to the product, not to one MBPR version, so copies are covered too.
+// status: open | completed | cancelled. At most one open switch per product and old material (enforced
+// by a partial unique index in the migration).
+model PlannedMaterialSwitch {
+  id             String    @id @default(uuid())
+  producesItemId String    @map("produces_item_id")
+  fromItemId     String    @map("from_item_id")
+  toItemId       String    @map("to_item_id")
+  // % w/w of the new material
+  concentration  Float
+  ownerId        String    @map("owner_id")
+  createdById    String    @map("created_by_id")
+  status         String    @default("open")
+  notes          String?
+  // batches with the old material are blocked from this moment, even if stock is left
+  switchBy       DateTime? @map("switch_by")
+  // set the first time the switch blocks or would block a batch
+  dueAt          DateTime? @map("due_at")
+  // set before the Notion task is created and cleared if that fails, so it's only created once
+  notifiedAt     DateTime? @map("notified_at")
+  notionPageId   String?   @map("notion_page_id")
+  closedAt       DateTime? @map("closed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  producesItem Item                            @relation("PlannedMaterialSwitchProduces", fields: [producesItemId], references: [id])
+  fromItem     Item                            @relation("PlannedMaterialSwitchFrom", fields: [fromItemId], references: [id])
+  toItem       Item                            @relation("PlannedMaterialSwitchTo", fields: [toItemId], references: [id])
+  owner        User                            @relation("PlannedMaterialSwitchOwner", fields: [ownerId], references: [id])
+  createdBy    User                            @relation("PlannedMaterialSwitchCreatedBy", fields: [createdById], references: [id])
+  overrides    PlannedMaterialSwitchOverride[]
+
+  @@index([producesItemId, status])
+  @@map("planned_material_switches")
+}
+
+// An admin let one BPR go ahead with the old material. It covers that BPR from creation to queueing.
+model PlannedMaterialSwitchOverride {
+  id        String   @id @default(uuid())
+  switchId  String   @map("switch_id")
+  bprId     String   @map("bpr_id")
+  userId    String   @map("user_id")
+  reason    String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  materialSwitch PlannedMaterialSwitch @relation(fields: [switchId], references: [id])
+  bpr            BatchProductionRecord @relation(fields: [bprId], references: [id], onDelete: Cascade)
+  user           User                  @relation(fields: [userId], references: [id])
+
+  @@unique([switchId, bprId])
+  @@map("planned_material_switch_overrides")
 }
 
 model MasterBatchProductionRecord {
@@ -3242,8 +3301,8 @@ model QcItemSpecification {
   valueB                  String?                    @map("value_b")
   specificationType       String                     @map("specification_type")
   displayOnCoa            Boolean                    @default(true) @map("display_on_coa")
-  createdById       String? @map("created_by_id")
-  sourceItemFileId String? @map("source_item_file_id")
+  createdById             String?                    @map("created_by_id")
+  sourceItemFileId        String?                    @map("source_item_file_id")
   createdAt               DateTime                   @default(now()) @map("created_at")
   updatedAt               DateTime                   @updatedAt @map("updated_at")
   itemParameter           QcItemParameter            @relation(fields: [itemParameterId], references: [id])
@@ -3306,16 +3365,16 @@ model QcParameterResult {
   qcItemParameterId     String                   @map("qc_item_parameter_id")
   value                 String
   runNumber             Int                      @default(1) @map("run_number")
-  reviewState       String    @default("accepted") @map("review_state")
-  reviewReasons     Json?     @map("review_reasons")
-  source            String    @default("manual")
-  sourceItemFileId  String?   @map("source_item_file_id")
-  sourceFactId      String?   @map("source_fact_id")
-  computedOutcome   String?   @map("computed_outcome")
-  suggestedOutcome  String?   @map("suggested_outcome")
-  supplierOutcome   String?   @map("supplier_outcome")
-  confirmedById     String?   @map("confirmed_by_id")
-  confirmedAt       DateTime? @map("confirmed_at")
+  reviewState           String                   @default("accepted") @map("review_state")
+  reviewReasons         Json?                    @map("review_reasons")
+  source                String                   @default("manual")
+  sourceItemFileId      String?                  @map("source_item_file_id")
+  sourceFactId          String?                  @map("source_fact_id")
+  computedOutcome       String?                  @map("computed_outcome")
+  suggestedOutcome      String?                  @map("suggested_outcome")
+  supplierOutcome       String?                  @map("supplier_outcome")
+  confirmedById         String?                  @map("confirmed_by_id")
+  confirmedAt           DateTime?                @map("confirmed_at")
   createdAt             DateTime                 @default(now()) @map("created_at")
   updatedAt             DateTime                 @updatedAt @map("updated_at")
   qcRecord              QcRecord                 @relation(fields: [qcRecordId], references: [id])
@@ -3441,7 +3500,7 @@ model QcRecord {
   examinedLotId             String                 @map("examined_lot_id")
   linkedBprId               String?                @map("linked_bpr_id")
   linkedPurchaseOrderItemId String?                @map("linked_purchase_order_item_id")
-  sourceItemFileId String? @map("source_item_file_id")
+  sourceItemFileId          String?                @map("source_item_file_id")
   createdAt                 DateTime               @default(now()) @map("created_at")
   updatedAt                 DateTime               @updatedAt @map("updated_at")
   status                    QcRecordStatus         @relation(fields: [statusId], references: [id])
@@ -3453,7 +3512,7 @@ model QcRecord {
   qcParameterResults        QcParameterResult[]
   qcRecordNotes             QcRecordNote[]
   qcAuditLogs               QcAuditLog[]
-  coaImports QcCoaImport[]
+  coaImports                QcCoaImport[]
   QcRecordFile              QcRecordFile[]
 
   @@map("qc_records")
@@ -4022,8 +4081,8 @@ model User {
   qcRecords                        QcRecord[]
   qcRecordNotes                    QcRecordNote[]
   qcAuditLog                       QcAuditLog[]
-  qcBaselinesApproved QcItemBaseline[] @relation("QcItemBaselineApprovedBy")
-  qcCoaImports QcCoaImport[]
+  qcBaselinesApproved              QcItemBaseline[]                  @relation("QcItemBaselineApprovedBy")
+  qcCoaImports                     QcCoaImport[]
   files                            File[]
   poAccountingAuditLogd            PoAccountingAuditLog[]
   generalRequests                  GeneralRequest[]
@@ -4071,6 +4130,9 @@ model User {
   extractedFactsVerified           ExtractedFact[]                   @relation("ExtractedFactVerifiedBy")
   extractedFactsCreated            ExtractedFact[]                   @relation("ExtractedFactCreatedBy")
   documentExtractionEvents         DocumentExtractionEvent[]         @relation("DocumentExtractionEventActor")
+  plannedMaterialSwitchesOwned     PlannedMaterialSwitch[]           @relation("PlannedMaterialSwitchOwner")
+  plannedMaterialSwitchesCreated   PlannedMaterialSwitch[]           @relation("PlannedMaterialSwitchCreatedBy")
+  PlannedMaterialSwitchOverride    PlannedMaterialSwitchOverride[]
 
   @@map("users")
 }

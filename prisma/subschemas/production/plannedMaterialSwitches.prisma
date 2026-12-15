@@ -1,0 +1,54 @@
+// A planned change of one material in a product's MBPR, made when the old material runs out or
+// on a set date, whichever comes first (see lib/materialSwitch). Tied to the product, not to one MBPR version, so copies are covered too.
+// status: open | completed | cancelled. At most one open switch per product and old material (enforced
+// by a partial unique index in the migration).
+model PlannedMaterialSwitch {
+    id             String    @id @default(uuid())
+    producesItemId String    @map("produces_item_id")
+    fromItemId     String    @map("from_item_id")
+    toItemId       String    @map("to_item_id")
+    // % w/w of the new material
+    concentration  Float
+    ownerId        String    @map("owner_id")
+    createdById    String    @map("created_by_id")
+    status         String    @default("open")
+    notes          String?
+    // batches with the old material are blocked from this moment, even if stock is left
+    switchBy       DateTime? @map("switch_by")
+    // set the first time the switch blocks or would block a batch
+    dueAt          DateTime? @map("due_at")
+    // set before the Notion task is created and cleared if that fails, so it's only created once
+    notifiedAt     DateTime? @map("notified_at")
+    notionPageId   String?   @map("notion_page_id")
+    closedAt       DateTime? @map("closed_at")
+    createdAt      DateTime  @default(now()) @map("created_at")
+    updatedAt      DateTime  @updatedAt @map("updated_at")
+
+    producesItem Item                            @relation("PlannedMaterialSwitchProduces", fields: [producesItemId], references: [id])
+    fromItem     Item                            @relation("PlannedMaterialSwitchFrom", fields: [fromItemId], references: [id])
+    toItem       Item                            @relation("PlannedMaterialSwitchTo", fields: [toItemId], references: [id])
+    owner        User                            @relation("PlannedMaterialSwitchOwner", fields: [ownerId], references: [id])
+    createdBy    User                            @relation("PlannedMaterialSwitchCreatedBy", fields: [createdById], references: [id])
+    overrides    PlannedMaterialSwitchOverride[]
+
+    @@index([producesItemId, status])
+    @@map("planned_material_switches")
+}
+
+// An admin let one BPR go ahead with the old material. It covers that BPR from creation to queueing.
+model PlannedMaterialSwitchOverride {
+    id        String   @id @default(uuid())
+    switchId  String   @map("switch_id")
+    bprId     String   @map("bpr_id")
+    userId    String   @map("user_id")
+    reason    String
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    materialSwitch PlannedMaterialSwitch @relation(fields: [switchId], references: [id])
+    bpr            BatchProductionRecord @relation(fields: [bprId], references: [id], onDelete: Cascade)
+    user           User                  @relation(fields: [userId], references: [id])
+
+    @@unique([switchId, bprId])
+    @@map("planned_material_switch_overrides")
+}

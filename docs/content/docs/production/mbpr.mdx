@@ -86,7 +86,8 @@ step you can:
   time.
 - **Copy**: deep-clone an existing version (its steps, materials, instructions,
   addendums, actionables, and batch sizes), which is far faster than rebuilding a
-  similar recipe from scratch. The copy is labeled "Copy of …" for you to rename.
+  similar recipe from scratch. The copy is labeled "Copy of …" for you to rename,
+  and starts **inactive** so it can't be used for a batch until you activate it.
 
 <Callout>
   Only **one** version should be **active** for an item at a time. A version is
@@ -94,6 +95,41 @@ step you can:
   by default. Keeping a single active version avoids ambiguity for planning,
   pricing, and trends.
 </Callout>
+
+## Planned material switches
+
+When one material will replace another, plan the switch under **Material
+Switches** on the MBPR list (`/production/mbpr/material-switches`). Lumexia then
+blocks batches that should no longer use the old material.
+
+**Plan Switch** asks for the old and new material, and:
+
+- **Where to switch**: just one product, or every product whose active MBPR uses
+  the old material. Each product gets its own switch and its own new
+  concentration, because each MBPR is changed separately. Products that start
+  using the old material later aren't included; plan a switch for them too.
+- **Switch by** (optional): a date from which the switch is due even if stock is
+  left.
+- **Owner**: who has to change the MBPR.
+
+A switch is due when the free stock of the old material can't cover a batch, or
+when its date comes, whichever is first. Free stock is what's on hand minus what
+every other batch holds, drafts included. While a switch is due:
+
+- [Requesting a batch](/docs/production/planning#requesting-a-batch) that uses
+  the old material is blocked. A smaller batch that the stock still covers is
+  allowed, unless the date has come.
+- Moving an existing draft to production is blocked too.
+- A system admin can override the block for one batch by giving a reason, which
+  is logged.
+
+The switch closes by itself once the product's active version uses the new
+material and not the old one. Only the owner or a system admin can cancel it.
+
+Each switch that becomes due creates one Notion task, as soon as a batch is
+blocked or at the daily check (6:30, server time). This needs `NOTION_SECRET` and
+`NOTION_TASKS_DB_ID`, and the database has to be shared with the integration.
+Without Notion the block still applies.
 
 ## Steps and phases
 

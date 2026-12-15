@@ -4,12 +4,27 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { bprStatuses } from "@/configs/staticRecords/bprStatuses";
 import { BprEvent, BprStatusKey, transitionMap } from "./transitionMap";
+import { entersProduction } from "./allocation";
+import { findBlocksForBpr, lockMaterialSwitches, MaterialSwitchBlockedError } from "@/lib/materialSwitch/check";
 
 const statusKeyById = (id: string): BprStatusKey | undefined => {
   for (const [key, value] of Object.entries(bprStatuses)) {
     if (value === id) return key as BprStatusKey;
   }
   return undefined;
+};
+
+// Stock can change after a draft is made, so planned material switches are checked again before production.
+const assertNoMaterialSwitchDue = async (
+  tx: Prisma.TransactionClient,
+  bprId: string,
+  fromStatusId: string,
+  toStatusId: string,
+) => {
+  if (!entersProduction(fromStatusId, toStatusId)) return;
+  await lockMaterialSwitches(tx);
+  const blocks = await findBlocksForBpr(tx, bprId);
+  if (blocks.length > 0) throw new MaterialSwitchBlockedError(blocks);
 };
 
 const writeAdvance = async (
@@ -35,6 +50,7 @@ const writeAdvance = async (
   }
 
   const toStatusId = bprStatuses[transition.to];
+  await assertNoMaterialSwitchDue(tx, bprId, bpr.bprStatusId, toStatusId);
 
   await tx.batchProductionRecord.update({
     where: { id: bprId },
@@ -76,6 +92,8 @@ const writeManual = async (
     select: { bprStatusId: true },
   });
   if (!bpr) throw new Error(`BPR ${bprId} not found`);
+
+  await assertNoMaterialSwitchDue(tx, bprId, bpr.bprStatusId, toStatusId);
 
   await tx.batchProductionRecord.update({
     where: { id: bprId },

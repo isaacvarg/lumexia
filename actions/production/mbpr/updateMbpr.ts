@@ -3,6 +3,7 @@
 import prisma from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { recordStatuses } from "@/configs/staticRecords/recordStatuses"
+import { closeDoneSwitches } from "@/lib/materialSwitch/due"
 import { createActivityLog } from "@/utils/auxiliary/createActivityLog"
 
 export const updateMbpr = async (id: string, data: Prisma.MasterBatchProductionRecordUncheckedUpdateInput) => {
@@ -28,6 +29,7 @@ export const updateMbpr = async (id: string, data: Prisma.MasterBatchProductionR
         ])
 
         await createActivityLog('Status Changed to Active', 'mbpr', id, { context: 'MBPR status changed to active, other active MBPRs for this product were deactivated' })
+        await closeDoneSwitches(mbpr.producesItemId)
         return response[1]
     }
 
