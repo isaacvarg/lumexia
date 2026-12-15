@@ -6,8 +6,8 @@ import { appConfigGroups } from "@/configs/staticRecords/appConfigGroups"
 import { getUser } from "@/actions/users/getUser"
 import { CompanyImageKey, companyImageKeys } from "./companyImageKeys"
 
-// Admin-only: upsert the fileId for a single company image (logo / micro form
-// template / signature) within the company config group. Mirrors the upsert
+// Admin-only: upsert the fileId for a single company image within the company
+// config group. An empty fileId clears the slot. Mirrors the upsert
 // pattern in updateCompanyConfigs so a never-seeded key is created on first save.
 export const updateCompanyImage = async (imageKey: CompanyImageKey, fileId: string) => {
 

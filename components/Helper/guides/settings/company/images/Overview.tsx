@@ -11,7 +11,8 @@ const Overview = () => {
 
       <GuideTypo.List>
         <GuideTypo.Item term="Company Logo">
-          shown on Purchase Order and Certificate of Analysis printouts.
+          shown on Purchase Order printouts, and on Certificates of Analysis unless
+          the COA tab has its own logo.
         </GuideTypo.Item>
         <GuideTypo.Item term="Micro Submission Form Template">
           the full-page background image used when generating the Micro Submission

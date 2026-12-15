@@ -1,3 +1,5 @@
+import { coaDetailKeys } from "@/lib/coa/branding"
+
 // Single source of truth for the company config fields. Keys MUST match exactly
 // what consumers read (e.g. the PO / Certificate of Analysis PDF generators) so
 // edits flow through to those documents.
@@ -42,3 +44,27 @@ export const companyFieldGroups: CompanyFieldGroup[] = [
 ]
 
 export const companyFieldKeys = companyFieldGroups.flatMap(group => group.fields.map(field => field.key))
+
+// Overrides printed on Certificates of Analysis only.
+export const coaFieldGroups: CompanyFieldGroup[] = [
+  {
+    title: 'COA Company',
+    fields: [
+      { key: coaDetailKeys.name, label: 'Company Name' },
+      { key: coaDetailKeys.phone, label: 'Phone' },
+      { key: coaDetailKeys.email, label: 'Email' },
+    ],
+  },
+  {
+    title: 'COA Address',
+    fields: [
+      { key: coaDetailKeys.addressStreet1, label: 'Street 1' },
+      { key: coaDetailKeys.addressStreet2, label: 'Street 2' },
+      { key: coaDetailKeys.addressCity, label: 'City' },
+      { key: coaDetailKeys.addressState, label: 'State' },
+      { key: coaDetailKeys.addressZipcode, label: 'Zip Code' },
+    ],
+  },
+]
+
+export const coaFieldKeys = coaFieldGroups.flatMap(group => group.fields.map(field => field.key))

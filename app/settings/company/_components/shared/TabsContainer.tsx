@@ -6,9 +6,10 @@ import React from "react"
 type Props = {
   info: React.ReactNode
   images: React.ReactNode
+  coa: React.ReactNode
 }
 
-const TabsContainer = ({ info, images }: Props) => {
+const TabsContainer = ({ info, images, coa }: Props) => {
 
   const { activeTab } = useTabSelection()
   const currentTab = activeTab.companySettings;
@@ -24,6 +25,7 @@ const TabsContainer = ({ info, images }: Props) => {
       >
         {currentTab === 'info' && info}
         {currentTab === 'images' && images}
+        {currentTab === 'coa' && coa}
       </motion.div>
     </AnimatePresence>
   )

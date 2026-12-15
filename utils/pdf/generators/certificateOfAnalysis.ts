@@ -15,6 +15,11 @@ import { formatSpecification } from "@/utils/qc/formatSpecification";
 import { formatParameterValue, isBooleanDataType } from "@/utils/qc/formatParameterValue";
 import { findMatchingSpec } from "@/utils/qc/evaluateSpecification";
 import { specsForCoa } from "@/lib/coa/examination";
+import { coaFooterLines, resolveCoaCompany } from "@/lib/coa/branding";
+import { companyImageKeys } from "@/actions/app/images/companyImageKeys";
+
+// Lato has the micro sign (U+00B5) but not the look-alike Greek mu (U+03BC).
+const toPrintable = (text: string) => text.replace(/\u03BC/g, "\u00B5");
 
 const formatSpecConditions = (
   spec: QcItemParameter["specifications"][number],
@@ -42,22 +47,14 @@ export const createCertificateOfAnalysis = async (
   examinationTypeId: string,
   examinationTypeName?: string,
 ): Promise<jsPDF> => {
-  const { logo } = await getCompanyPdfImages();
-  const logoDimensions = logo ? await getImageDimensions(logo) : null;
   const companyLookup = createConfigLookup(companyData);
+  const company = resolveCoaCompany(companyLookup);
 
-  const company = {
-    name: companyLookup["name"] ?? "",
-    address: {
-      street1: companyLookup["addressStreet1"] ?? "",
-      street2: companyLookup["addressStreet2"] ?? "",
-      city: companyLookup["addressCity"] ?? "",
-      state: companyLookup["addressState"] ?? "",
-      zipcode: companyLookup["addressZipcode"] ?? "",
-    },
-    phone: companyLookup["phone"] ?? "",
-    email: companyLookup["email"] ?? "",
-  };
+  // A configured COA logo that fails to load is left off, never swapped for the
+  // company logo, so a certificate can't go out under the wrong brand.
+  const images = await getCompanyPdfImages();
+  const logo = companyLookup[companyImageKeys.coaLogo] ? images.coaLogo : images.logo;
+  const logoDimensions = logo ? await getImageDimensions(logo) : null;
 
   const examDt = DateTime.fromJSDate(examinationDate);
   const manufactureDate = examDt.toFormat("DD");
@@ -71,7 +68,10 @@ export const createCertificateOfAnalysis = async (
   });
 
   const pageWidth = pdf.internal.pageSize.getWidth();
-  const logoResizeFactor = 0.3;
+  // Cap the size so a high-resolution logo can't run off the page.
+  const logoResizeFactor = logoDimensions
+    ? Math.min(0.3, (pageWidth - 60) / logoDimensions.width, 120 / logoDimensions.height)
+    : 0;
   const logoW = logoDimensions ? logoDimensions.width * logoResizeFactor : 0;
   const logoH = logoDimensions ? logoDimensions.height * logoResizeFactor : 0;
 
@@ -80,7 +80,7 @@ export const createCertificateOfAnalysis = async (
     pdf.addImage(logo, (pageWidth - logoW) / 2, 20, logoW, logoH);
   }
 
-  const afterLogo = 20 + logoH + 12;
+  const afterLogo = 20 + logoH + 22;
 
   // Title
   pdf
@@ -174,10 +174,12 @@ export const createCertificateOfAnalysis = async (
 
   autoTable(pdf, {
     startY: resultsHeaderY + 8,
-    headStyles: { fillColor: "#333333", fontSize: 9 },
-    bodyStyles: { fontSize: 9 },
+    // The default Helvetica has no ≤ or ≥ and prints them as "d and "e. Lato is
+    // registered only in the "normal" style, so bold has to be its own font.
+    headStyles: { fillColor: "#333333", fontSize: 9, font: "Lato-Bold", fontStyle: "normal" },
+    bodyStyles: { fontSize: 9, font: "Lato-Regular", fontStyle: "normal" },
     head: [["Analytical Property", "Specification", "Result", "UOM", "Status"]],
-    body: tableRows,
+    body: tableRows.map((row) => row.map(toPrintable)),
     columnStyles: {
       0: { cellWidth: 110 },
       1: { cellWidth: 80 },
@@ -211,10 +213,7 @@ export const createCertificateOfAnalysis = async (
 
   // Footer
   const footerY = approvalY + 50;
-  const footerText = [
-    `${company.name} | ${company.address.street1}${company.address.street2 ? " " + company.address.street2 : ""}, ${company.address.city}, ${company.address.state} ${company.address.zipcode}`,
-    `${company.phone} | ${company.email}`,
-  ];
+  const footerText = coaFooterLines(company);
 
   pdf.setDrawColor("#E3E3E3").setLineWidth(0.5).line(30, footerY, pageWidth - 30, footerY);
   pdf.setFontSize(8).setFont("Lato-Regular", "normal", "normal").setTextColor("#555555");
