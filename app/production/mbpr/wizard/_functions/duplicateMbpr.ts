@@ -43,7 +43,9 @@ export const duplicateMbpr = async (mbprId: string) => {
     const newMbpr = await prisma.masterBatchProductionRecord.create({
         data: {
             versionLabel: `Copy of ${versionLabel} `,
-            ...mbprPayload
+            ...mbprPayload,
+            // an unfinished copy must not be offered for new batches
+            recordStatusId: recordStatuses.inactive,
         },
         include: {
             producesItem: true,
