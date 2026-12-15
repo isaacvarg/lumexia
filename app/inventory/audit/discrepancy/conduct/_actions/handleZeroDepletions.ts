@@ -6,7 +6,7 @@ import { getUserId } from "@/actions/users/getUserId"
 import { transactionTypes } from "@/configs/staticRecords/transactionTypes"
 import { uom } from "@/configs/staticRecords/unitsOfMeasurement"
 
-export const handleZeroDepletions = async (lots: DiscrepancyItem['lots'], itemId: string) => {
+export const handleZeroDepletions = async (lots: Pick<DiscrepancyItem['lots'][number], 'id' | 'totalQuantityOnHand'>[], itemId: string) => {
 
   const userId = await getUserId()
   const { adjustmentAddition } = transactionTypes

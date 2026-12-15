@@ -2,19 +2,34 @@ import PageWrapper from "@/components/App/PageWrapper"
 import StateSetter from "./_components/StateSetter"
 import Main from "./_components/Main"
 import ViewMode from "./_components/ViewMode"
+import TabletConduct from "./_components/tablet/TabletConduct"
+import ViewSwitch from "../_components/ViewSwitch"
+import { getDiscrepancyAuditView } from "../_actions/discrepancyAuditView"
 
-const ConductDiscrepancyAuditPage = ({ searchParams }: { searchParams: { id: string } }) => {
+const ConductDiscrepancyAuditPage = async ({ searchParams }: { searchParams: { id: string } }) => {
+
+    const view = await getDiscrepancyAuditView()
 
     return (
-        <PageWrapper pageTitle={'Conduct Discrepancy Audit'}>
-
-
+        <>
+            {/* shared by both views, so an open item survives switching between them */}
             <StateSetter auditId={searchParams.id} />
-            <Main />
-            <ViewMode />
 
+            {view === 'classic' ? (
+                <PageWrapper pageTitle={'Conduct Discrepancy Audit'}>
 
-        </PageWrapper>
+                    <div className="flex justify-end">
+                        <ViewSwitch current={view} />
+                    </div>
+
+                    <Main />
+                    <ViewMode />
+
+                </PageWrapper>
+            ) : (
+                <TabletConduct />
+            )}
+        </>
     )
 }
 

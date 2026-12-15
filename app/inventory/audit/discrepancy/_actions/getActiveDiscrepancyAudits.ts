@@ -1,6 +1,7 @@
 "use server"
 
 import { discrepancyAuditStatuses } from "@/configs/staticRecords/discrepancyAuditStatuses";
+import { recordStatuses } from "@/configs/staticRecords/recordStatuses";
 import prisma from "@/lib/prisma"
 
 export const getActiveDiscrepancyAudits = async () => {
@@ -10,6 +11,18 @@ export const getActiveDiscrepancyAudits = async () => {
     },
     include: {
       itemType: true,
+      items: {
+        where: {
+          item: {
+            recordStatusId: {
+              not: recordStatuses.archived,
+            }
+          }
+        },
+        select: {
+          statusId: true,
+        }
+      },
       _count: {
         select: {
           items: true,

@@ -37,6 +37,8 @@ const ActiveLots = () => {
       return res;
     }));
 
+    // without this the lots keep their old quantities on screen and can be deducted a second time
+    zeroDepletions(onHandLots.map(l => l.id))
   }
 
 

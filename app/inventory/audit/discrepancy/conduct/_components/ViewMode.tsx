@@ -3,8 +3,11 @@ import { useDiscrepancySelection } from "@/store/discrepancySlice"
 import ActionsPanel from "./ActionsPanel"
 import AuditItemTable from "./AuditItemTable"
 import ViewModeStateSetter from "./ViewModeStateSetter"
-import ProgressChart from "./ProgressChart"
 import AuditStatusPanel from "./AuditStatusPanel"
+import dynamic from "next/dynamic"
+
+// apexcharts touches `window` on import, which crashes the server render
+const ProgressChart = dynamic(() => import("./ProgressChart"), { ssr: false })
 
 const ViewMode = () => {
     const { mode } = useDiscrepancySelection()
