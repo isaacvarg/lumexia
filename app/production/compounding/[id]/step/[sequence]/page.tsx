@@ -8,8 +8,7 @@ import stepEquipmentActions from '@/actions/production/stepEquipment';
 import { GiCauldron } from "react-icons/gi";
 import Card from '@/components/Card';
 import { StepEquipment } from '@/types/stepEquipment';
-import billOfMaterialActions from '@/actions/production/billOfMaterials';
-import { ExBillOfMaterials } from '@/types/billOfMaterials';
+import { getBprBomByStep } from '@/actions/production/bprs/boms/getByStep';
 import { MdOilBarrel } from 'react-icons/md';
 import { TbAlertHexagon, TbClipboardCheck, TbClipboardList } from 'react-icons/tb';
 import stepInstructionActions from '@/actions/production/stepInstructions';
@@ -25,7 +24,6 @@ import { getIsStepCompleted } from './_function/getIsStepCompleted';
 import StepActionsPanel from './_components/StepActionsPanel';
 import ReadOnly from './_components/ReadOnly';
 import Locked from './_components/Locked';
-import { getBom } from './_function/getBom';
 import HelperSetter from '@/components/Helper/HelperSetter';
 
 type StepPageProps = {
@@ -43,8 +41,7 @@ const StepPage = async ({ searchParams }: StepPageProps) => {
   const step: ExBprBatchStep = await bprBatchStepActions.getOne(id, undefined, ["bpr", "batchStep"])
   const bpr = await getBpr(step.bpr.id)
   const equipment = await stepEquipmentActions.getAll({ stepId: step.batchStepId }, ["equipment"])
-  // const bom = await billOfMaterialActions.getAll({ stepId: step.batchStepId }, ["item"])
-  const bom = await getBom(step.batchStepId);
+  const materials = await getBprBomByStep(step.bprId, step.batchStepId);
   const instructions = await stepInstructionActions.getAll({ stepId: step.batchStepId })
   const addendums = await stepAddendumActions.getAll({ stepId: step.batchStepId }, ["addendumType"])
   const actionables = await getActionables(step.id)
@@ -100,9 +97,9 @@ const StepPage = async ({ searchParams }: StepPageProps) => {
 
           <Card.Root>
             <Card.Title><span className='flex gap-x-2 items-center'><MdOilBarrel /> <p>Equipment</p></span></Card.Title>
-            {bom.map((item: any) => {
-              return <div key={item.id} className='flex flex-col p-6 bg-bone-200 rounded-lg shadow-lg'>
-                <span className='flex gap-x-3 items-center font-inter text-lg text-neutral-900 font-semibold'><CircleBadge className='text-swirl-100 bg-swirl-900'>{item.identifier}</CircleBadge> <p>{`${item.item.name} ${item.aliasesAll.length < 1 ? "" : `(${item.aliasesAll})`}`}</p></span>
+            {materials.map((material) => {
+              return <div key={material.id} className='flex flex-col p-6 bg-bone-200 rounded-lg shadow-lg'>
+                <span className='flex gap-x-3 items-center font-inter text-lg text-neutral-900 font-semibold'><CircleBadge className='text-swirl-100 bg-swirl-900'>{material.identifier}</CircleBadge> <p>{`${material.itemName} ${material.aliases.length < 1 ? "" : `(${material.aliases})`}`}</p></span>
               </div>
             })}
           </Card.Root>
