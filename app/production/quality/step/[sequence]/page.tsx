@@ -9,8 +9,7 @@ import { getActionables } from './_functions/getActionables';
 import CompletedActionableCard, { QualityExBprStepActionable } from './_components/CompletedActionableCard';
 import stepEquipmentActions from '@/actions/production/stepEquipment';
 import { StepEquipment } from '@/types/stepEquipment';
-import billOfMaterialActions from '@/actions/production/billOfMaterials';
-import { ExBillOfMaterials } from '@/types/billOfMaterials';
+import { getBprBomByStep } from '@/actions/production/bprs/boms/getByStep';
 import stepInstructionActions from '@/actions/production/stepInstructions';
 import stepAddendumActions from '@/actions/production/stepAddendums';
 import { StepInstruction } from '@/types/stepInstruction';
@@ -35,7 +34,7 @@ const StepQualityPage = async ({ searchParams }: Props) => {
   const step = await bprBatchStepActions.getOne(bprStepId, undefined, ["batchStep"])
   const actionables = await getActionables(step.id)
   const equipment = await stepEquipmentActions.getAll({ stepId: step.batchStepId }, ["equipment"])
-  const bom = await billOfMaterialActions.getAll({ stepId: step.batchStepId }, ["item"])
+  const materials = await getBprBomByStep(step.bprId, step.batchStepId)
   const instructions = await stepInstructionActions.getAll({ stepId: step.batchStepId })
   const addendums = await stepAddendumActions.getAll({ stepId: step.batchStepId }, ["addendumType"])
   const userRole = await userRoleAssignmentActions.getAll({ userId });
@@ -85,9 +84,9 @@ const StepQualityPage = async ({ searchParams }: Props) => {
 
         <Card.Root>
           <Card.Title><span className='flex gap-x-2 items-center'><MdOilBarrel /> <p>Materials</p></span></Card.Title>
-          {bom.map((item: ExBillOfMaterials) => {
-            return <div key={item.id} className='flex flex-col p-6 bg-bone-200 rounded-lg shadow-lg'>
-              <span className='flex gap-x-3 items-center font-inter text-lg text-neutral-900 font-semibold'><div className='flex items-center justify-center rounded-full text-swirl-100 w-8 h-8 bg-swirl-900 p-2'>{item.identifier}</div> <p>{item.item.name}</p></span>
+          {materials.map((material) => {
+            return <div key={material.id} className='flex flex-col p-6 bg-bone-200 rounded-lg shadow-lg'>
+              <span className='flex gap-x-3 items-center font-inter text-lg text-neutral-900 font-semibold'><div className='flex items-center justify-center rounded-full text-swirl-100 w-8 h-8 bg-swirl-900 p-2'>{material.identifier}</div> <p>{material.itemName}</p></span>
             </div>
           })}
         </Card.Root>
