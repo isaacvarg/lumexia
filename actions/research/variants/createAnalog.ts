@@ -17,7 +17,10 @@ export const createExperimentVariantAnalog = async ({
   const mbpr = await prisma.masterBatchProductionRecord.findUniqueOrThrow({
     where: { id: mbprId },
     include: {
-      BillOfMaterial: { include: { step: true } },
+      BillOfMaterial: {
+        where: { recordStatusId: { not: recordStatuses.archived } },
+        include: { step: true },
+      },
       BatchStep: { include: { StepInstruction: true } },
     },
   });

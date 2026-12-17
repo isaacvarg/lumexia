@@ -1,6 +1,7 @@
 'use server'
 
 import prisma from "@/lib/prisma"
+import { visibleBomArchives } from "@/lib/pricing/bomArchiveFilter"
 
 export const getProducedPricingByItem = async (itemId: string) => {
 
@@ -11,6 +12,7 @@ export const getProducedPricingByItem = async (itemId: string) => {
         include: {
             producedPricingDataArchives: true,
             BomPricingDataArchive: {
+                where: visibleBomArchives,
                 include: {
                     item: true
                 }
