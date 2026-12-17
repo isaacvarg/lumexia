@@ -1,6 +1,7 @@
 "use server"
 
 import prisma from "@/lib/prisma"
+import { visibleBomArchives } from "@/lib/pricing/bomArchiveFilter"
 
 export const getOnePricingExamination = async (id: string) => {
     const exam = await prisma.pricingExamination.findFirstOrThrow({
@@ -25,7 +26,7 @@ export const getOnePricingExamination = async (id: string) => {
                     ItemConsumerContainerArchive: { include: { uom: true } },
                 },
             },
-            BomPricingDataArchive: { include: { item: true } },
+            BomPricingDataArchive: { where: visibleBomArchives, include: { item: true } },
             producedPricingDataArchives: true,
             FinishedProductArchive: {
                 include: {

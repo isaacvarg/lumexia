@@ -12,6 +12,7 @@ export const getOneMbpr = async (id: string) => {
     include: {
       producesItem: true,
       BillOfMaterial: {
+        where: { recordStatusId: { not: recordStatuses.archived } },
         include: {
           item: true,
           step: true,

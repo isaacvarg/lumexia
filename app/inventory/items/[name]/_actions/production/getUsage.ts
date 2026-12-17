@@ -44,6 +44,7 @@ export const getBomUsage = async (itemId: string) => {
   const usage = await prisma.billOfMaterial.findMany({
     where: {
       itemId,
+      recordStatusId: { not: recordStatuses.archived },
       mbpr: {
         recordStatusId: recordStatuses.active,
       }

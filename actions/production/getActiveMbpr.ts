@@ -17,7 +17,7 @@ export const getActiveMbpr = async (itemId: string) => {
           recordStatus: true,
         }
       },
-      BillOfMaterial: true,
+      BillOfMaterial: { where: { recordStatusId: { not: recordStatuses.archived } } },
     }
   });
 

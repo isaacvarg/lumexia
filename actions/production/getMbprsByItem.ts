@@ -1,5 +1,6 @@
 "use server"
 
+import { recordStatuses } from "@/configs/staticRecords/recordStatuses";
 import prisma from "@/lib/prisma"
 
 export const getMbprsByItem = async (itemId: string) => {
@@ -10,7 +11,7 @@ export const getMbprsByItem = async (itemId: string) => {
         },
         include: {
             BatchSize: true,
-            BillOfMaterial: true,
+            BillOfMaterial: { where: { recordStatusId: { not: recordStatuses.archived } } },
         }
     });
 

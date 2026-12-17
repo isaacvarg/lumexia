@@ -61,6 +61,7 @@ export async function GET(
             orderBy: { sequence: "asc" },
           },
           BillOfMaterial: {
+            where: { recordStatusId: { not: recordStatuses.archived } },
             include: { item: true, step: true },
             orderBy: { identifier: "asc" },
           },
